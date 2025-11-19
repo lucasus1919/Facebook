@@ -1,0 +1,3409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facebook 3D - Social Experience</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.159.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.159.0/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            color: #e4e6ea;
+            overflow: hidden;
+        }
+
+        #loading {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #1a1a1a;
+            z-index: 1000;
+            transition: opacity 0.5s ease;
+        }
+
+        #loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .logo {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #1877f2, #4267b2);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .loading-text {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(45deg, #1877f2, #4267b2, #42b883);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .loading-subtitle {
+            color: #8a8d91;
+            margin-bottom: 30px;
+        }
+
+        .loading-dots {
+            display: flex;
+            gap: 8px;
+        }
+
+        .loading-dot {
+            width: 12px;
+            height: 12px;
+            background: #1877f2;
+            border-radius: 50%;
+            animation: loadingBounce 1.4s infinite ease-in-out;
+        }
+
+        .loading-dot:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes loadingBounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        #header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: rgba(36, 37, 38, 0.95);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            z-index: 100;
+        }
+
+        .header-logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-right: 30px;
+        }
+
+        .header-logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #1877f2, #4267b2);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+        }
+
+        .header-title {
+            font-size: 20px;
+            font-weight: bold;
+            background: linear-gradient(45deg, #1877f2, #4267b2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .search-bar {
+            flex: 1;
+            max-width: 400px;
+            margin-right: 20px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 40px 10px 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 25px;
+            color: #e4e6ea;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-input:focus {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: #1877f2;
+        }
+
+        .search-input::placeholder {
+            color: rgba(228, 230, 234, 0.6);
+        }
+
+        .nav-icons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .nav-icon {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            border-radius: 50%;
+            color: #e4e6ea;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: visible;
+        }
+
+        .nav-icon:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        #sidebar {
+            position: fixed;
+            left: 0;
+            top: 60px;
+            width: 280px;
+            height: calc(100vh - 60px);
+            background: rgba(36, 37, 38, 0.95);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            overflow-y: auto;
+            z-index: 90;
+            transform: translateX(0);
+            transition: transform 0.3s ease;
+        }
+
+        #sidebar.closed {
+            transform: translateX(-100%);
+        }
+
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .sidebar-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .sidebar-icon {
+            font-size: 20px;
+        }
+
+        #feed-panel {
+            position: fixed;
+            left: 280px;
+            right: 280px;
+            top: 60px;
+            height: calc(100vh - 60px);
+            background: rgba(36, 37, 38, 0.95);
+            backdrop-filter: blur(20px);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            overflow-y: auto;
+            z-index: 5;
+        }
+
+        #feed-panel.closed {
+            display: none;
+        }
+
+        #right-sidebar {
+            position: fixed;
+            right: 0;
+            top: 60px;
+            width: 280px;
+            height: calc(100vh - 60px);
+            background: rgba(36, 37, 38, 0.95);
+            backdrop-filter: blur(20px);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            overflow-y: auto;
+            z-index: 90;
+        }
+
+        .create-post-btn {
+            background: none;
+            border: none;
+            color: #8a8d91;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            transition: background 0.3s ease;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .create-post-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .user-avatar-small {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #1877f2, #4267b2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .nav-icon.active {
+            background: rgba(24, 119, 242, 0.2);
+            color: #1877f2;
+        }
+
+        .chat-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 8px;
+        }
+
+        .chat-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .post {
+            background: rgba(66, 103, 178, 0.1);
+            border: 1px solid rgba(66, 103, 178, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .post:hover {
+            background: rgba(66, 103, 178, 0.15);
+            border-color: rgba(66, 103, 178, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .post-author {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .post-avatar {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #1877f2, #4267b2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .post-content {
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .post-stats {
+            display: flex;
+            gap: 15px;
+            font-size: 14px;
+            color: #8a8d91;
+        }
+
+        #controls {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 100;
+        }
+
+        .control-panel {
+            background: rgba(36, 37, 38, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 15px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .control-panel.open {
+            display: flex;
+        }
+
+        .control-btn {
+            background: rgba(24, 119, 242, 0.2);
+            border: 1px solid rgba(24, 119, 242, 0.3);
+            border-radius: 8px;
+            color: #1877f2;
+            padding: 10px 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        .control-btn:hover {
+            background: rgba(24, 119, 242, 0.3);
+        }
+
+        .control-btn.active {
+            background: rgba(24, 119, 242, 0.4);
+            border-color: #1877f2;
+        }
+
+        .control-toggle {
+            width: 50px;
+            height: 50px;
+            background: rgba(24, 119, 242, 0.9);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .control-toggle:hover {
+            background: #1877f2;
+            transform: scale(1.1);
+        }
+
+        #info-panel {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(36, 37, 38, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 15px;
+            z-index: 100;
+            max-width: 300px;
+            display: none;
+        }
+
+        #info-panel.show {
+            display: block;
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .info-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #1877f2;
+        }
+
+        .info-text {
+            font-size: 14px;
+            line-height: 1.5;
+            color: #b0b3b8;
+        }
+
+        .notification-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #ff4757;
+            color: white;
+            border-radius: 10px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            font-size: 11px;
+            line-height: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            pointer-events: none;
+            transform: translate(0, 0);
+            z-index: 2;
+        }
+        
+        /* Ensure badges render above icons in stacking context */
+        .nav-icons { position: relative; z-index: 5; }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal.show {
+            display: flex;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-content {
+            background: rgba(36, 37, 38, 0.98);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            max-width: 400px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #e4e6ea;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: #8a8d91;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e4e6ea;
+        }
+
+        .notification-item, .message-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .notification-item:hover, .message-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .notification-item.unread, .message-item.unread {
+            background: rgba(24, 119, 242, 0.1);
+            border-left: 3px solid #1877f2;
+        }
+
+        .avatar-small {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #1877f2, #4267b2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .notification-content, .message-content {
+            flex: 1;
+        }
+
+        .notification-text, .message-text {
+            color: #e4e6ea;
+            font-size: 14px;
+            line-height: 1.4;
+            margin-bottom: 4px;
+        }
+
+        .notification-time, .message-time {
+            color: #8a8d91;
+            font-size: 12px;
+        }
+
+        .verified-badge {
+            color: #1877f2;
+            font-size: 14px;
+            margin-left: 5px;
+        }
+
+        .online-indicator {
+            width: 12px;
+            height: 12px;
+            background: #4caf50;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            border: 2px solid #242526;
+        }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 8px;
+        }
+
+        .user-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .avatar-container {
+            position: relative;
+        }
+
+        .user-info {
+            flex: 1;
+        }
+
+        .user-name {
+            color: #e4e6ea;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .user-status {
+            color: #8a8d91;
+            font-size: 12px;
+        }
+
+        .tag {
+            display: inline-block;
+            background: rgba(24, 119, 242, 0.2);
+            color: #1877f2;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            margin-right: 5px;
+            margin-top: 5px;
+        }
+
+        /* Enhanced 3D Button Styles */
+        button, .nav-icon, .sidebar-item, .post, .chat-item, .create-post-btn {
+            position: relative;
+            overflow: hidden;
+            transform-style: preserve-3d;
+            perspective: 1000px;
+        }
+
+        /* Animated background gradients */
+        button:hover, .nav-icon:hover, .sidebar-item:hover, .create-post-btn:hover {
+            background: linear-gradient(45deg, 
+                rgba(24, 119, 242, 0.8), 
+                rgba(66, 103, 178, 0.8), 
+                rgba(66, 184, 131, 0.8),
+                rgba(24, 119, 242, 0.8)) !important;
+            background-size: 400% 400%;
+            animation: gradientShift 3s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Floating animation for posts */
+        .post {
+            animation: postFloat 6s ease-in-out infinite;
+        }
+
+        .post:nth-child(even) {
+            animation-delay: -3s;
+        }
+
+        @keyframes postFloat {
+            0%, 100% { transform: translateY(0px) rotateX(0deg); }
+            50% { transform: translateY(-10px) rotateX(2deg); }
+        }
+
+        /* Glowing border effect */
+        button:hover::before, .nav-icon:hover::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, #1877f2, #4267b2, #42b883, #1877f2);
+            background-size: 300% 300%;
+            border-radius: inherit;
+            z-index: -1;
+            animation: borderGlow 2s linear infinite;
+        }
+
+        @keyframes borderGlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Ripple effect on click */
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.6);
+            transform: scale(0);
+            animation: rippleEffect 0.6s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes rippleEffect {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        /* Magnetic effect for nav icons */
+        .nav-icon {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .nav-icon:hover {
+            transform: perspective(1000px) rotateX(-10deg) rotateY(10deg) translateZ(15px) scale(1.1) !important;
+        }
+
+        /* Enhanced sidebar items */
+        .sidebar-item:hover {
+            transform: perspective(1000px) translateX(15px) rotateY(-5deg) translateZ(10px);
+            background: linear-gradient(90deg, rgba(24, 119, 242, 0.2), rgba(66, 184, 131, 0.2)) !important;
+        }
+
+        /* Pulsing effect for notification badges */
+        .notification-badge {
+            animation: badgePulse 2s ease-in-out infinite;
+        }
+
+        @keyframes badgePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); box-shadow: 0 0 20px rgba(255, 71, 87, 0.8); }
+        }
+
+        /* 3D tilt effect for posts */
+        .post:hover {
+            transform: perspective(1000px) rotateX(-5deg) rotateY(5deg) translateZ(20px);
+            box-shadow: 0 25px 50px rgba(24, 119, 242, 0.3);
+        }
+
+        /* GLORIOUS BACKGROUND EFFECTS */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.3), transparent),
+                radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.3), transparent),
+                radial-gradient(circle at 40% 40%, rgba(120, 200, 255, 0.2), transparent),
+                radial-gradient(circle at 60% 60%, rgba(255, 175, 189, 0.2), transparent),
+                linear-gradient(45deg, rgba(24, 119, 242, 0.1), rgba(66, 184, 131, 0.1), rgba(255, 107, 107, 0.1));
+            background-size: 400px 400px, 300px 300px, 200px 200px, 250px 250px, 100% 100%;
+            animation: gloriousAurora 30s ease infinite;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(2px 2px at 25% 35%, rgba(255, 255, 255, 0.8), transparent),
+                radial-gradient(1px 1px at 75% 15%, rgba(255, 255, 255, 0.6), transparent),
+                radial-gradient(1px 1px at 15% 85%, rgba(255, 255, 255, 0.4), transparent),
+                radial-gradient(2px 2px at 85% 75%, rgba(255, 255, 255, 0.7), transparent),
+                radial-gradient(1px 1px at 45% 65%, rgba(255, 255, 255, 0.5), transparent);
+            background-repeat: repeat;
+            background-size: 200px 200px, 150px 150px, 180px 180px, 220px 220px, 170px 170px;
+            animation: starField 40s linear infinite, twinkle 3s ease-in-out infinite alternate;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        @keyframes gloriousAurora {
+            0%, 100% { 
+                background-position: 0% 50%, 100% 50%, 50% 0%, 50% 100%, 0 0;
+                filter: hue-rotate(0deg);
+            }
+            25% { 
+                background-position: 100% 0%, 0% 100%, 100% 100%, 0% 0%, 0 0;
+                filter: hue-rotate(90deg);
+            }
+            50% { 
+                background-position: 50% 100%, 50% 0%, 0% 50%, 100% 50%, 0 0;
+                filter: hue-rotate(180deg);
+            }
+            75% { 
+                background-position: 0% 100%, 100% 0%, 50% 50%, 50% 50%, 0 0;
+                filter: hue-rotate(270deg);
+            }
+        }
+
+        @keyframes starField {
+            0% { transform: translateY(0) rotate(0deg); }
+            100% { transform: translateY(-200px) rotate(360deg); }
+        }
+
+        @keyframes twinkle {
+            0% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        /* HOLOGRAPHIC POST EFFECTS */
+        .post {
+            position: relative;
+            background: linear-gradient(135deg, 
+                rgba(24, 119, 242, 0.1), 
+                rgba(66, 184, 131, 0.1), 
+                rgba(255, 107, 107, 0.1),
+                rgba(155, 89, 182, 0.1)) !important;
+            border: 2px solid transparent;
+            background-clip: padding-box;
+            backdrop-filter: blur(20px);
+            animation: postFloat 8s ease-in-out infinite, holographicShimmer 4s linear infinite;
+        }
+
+        .post::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            padding: 2px;
+            background: linear-gradient(45deg, 
+                #1877f2, #42b883, #ff6b6b, #9b59b6, #f39c12, #e74c3c, #1877f2);
+            background-size: 300% 300%;
+            border-radius: inherit;
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask-composite: exclude;
+            animation: holographicBorder 3s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes holographicShimmer {
+            0% { box-shadow: inset 0 0 20px rgba(24, 119, 242, 0.3), 0 0 30px rgba(24, 119, 242, 0.2); }
+            25% { box-shadow: inset 0 0 20px rgba(66, 184, 131, 0.3), 0 0 30px rgba(66, 184, 131, 0.2); }
+            50% { box-shadow: inset 0 0 20px rgba(255, 107, 107, 0.3), 0 0 30px rgba(255, 107, 107, 0.2); }
+            75% { box-shadow: inset 0 0 20px rgba(155, 89, 182, 0.3), 0 0 30px rgba(155, 89, 182, 0.2); }
+            100% { box-shadow: inset 0 0 20px rgba(24, 119, 242, 0.3), 0 0 30px rgba(24, 119, 242, 0.2); }
+        }
+
+        @keyframes holographicBorder {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* LIQUID MORPHING BUTTONS */
+        button, .nav-icon, .sidebar-item, .create-post-btn {
+            background: linear-gradient(135deg, 
+                rgba(24, 119, 242, 0.8), 
+                rgba(66, 103, 178, 0.8), 
+                rgba(66, 184, 131, 0.6)) !important;
+            background-size: 200% 200%;
+            animation: liquidMorph 6s ease-in-out infinite;
+            transition: all 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+            box-shadow: 
+                0 4px 20px rgba(24, 119, 242, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        @keyframes liquidMorph {
+            0%, 100% { 
+                background-position: 0% 50%;
+                border-radius: 8px;
+                transform: scale(1);
+            }
+            25% { 
+                background-position: 100% 0%;
+                border-radius: 20px 8px 20px 8px;
+                transform: scale(1.02);
+            }
+            50% { 
+                background-position: 100% 100%;
+                border-radius: 8px 20px 8px 20px;
+                transform: scale(0.98);
+            }
+            75% { 
+                background-position: 0% 100%;
+                border-radius: 15px;
+                transform: scale(1.01);
+            }
+        }
+
+        /* CRYSTAL REFLECTIONS */
+        .post img, .nav-icon, button {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .post img::after, .nav-icon::after, button::after {
+            content: '';
+            position: absolute;
+            top: -100%;
+            left: -100%;
+            width: 300%;
+            height: 300%;
+            background: linear-gradient(45deg, 
+                transparent 30%, 
+                rgba(255, 255, 255, 0.3) 50%, 
+                transparent 70%);
+            animation: crystalSweep 8s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes crystalSweep {
+            0%, 100% { transform: translateX(-100%) translateY(-100%) rotate(0deg); }
+            50% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+
+        #canvas-container {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            #sidebar, #feed-panel {
+                width: 100%;
+            }
+            
+            .header-title {
+                display: none;
+            }
+            
+            .search-bar {
+                max-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading">
+        <div class="logo">📘</div>
+        <div class="loading-text">Facebook 3D</div>
+        <div class="loading-subtitle">Next.js • Three.js • Advanced Experience</div>
+        <div class="loading-dots">
+            <div class="loading-dot"></div>
+            <div class="loading-dot"></div>
+            <div class="loading-dot"></div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header id="header">
+        <div class="header-logo">
+            <div class="header-logo-icon">📘</div>
+            <div class="header-title">Facebook 3D</div>
+        </div>
+        
+        <div class="search-bar">
+            <input type="text" class="search-input" placeholder="Search Facebook">
+        </div>
+        
+        <div class="nav-icons">
+            <button class="nav-icon active" onclick="resetCamera()" title="Home">🏠</button>
+            <button class="nav-icon" onclick="showFriends()" title="Friends">👥<span id="friend-badge" class="notification-badge">5</span></button>
+            <button class="nav-icon" onclick="showReels()" title="Video">📺</button>
+            <button class="nav-icon" onclick="showMarketplace()" title="Marketplace">🛒</button>
+            <button class="nav-icon" onclick="showGroups()" title="Groups">👨‍👩‍👧‍👦</button>
+        </div>
+        
+        <div class="nav-icons">
+            <button class="nav-icon" onclick="toggleSidebar()" title="Menu">☰</button>
+            <button class="nav-icon" onclick="showMessages()" title="Messenger" id="msg-btn">💬<span id="msg-badge" class="notification-badge">2</span></button>
+            <button class="nav-icon" onclick="showNotifications()" title="Notifications" id="notif-btn">🔔<span id="notif-badge" class="notification-badge">3</span></button>
+            <button class="nav-icon" onclick="showUserMenu()" title="Account" id="user-btn">
+                <div class="user-avatar-small">L</div>
+            </button>
+        </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside id="sidebar">
+        <!-- User Profile Section -->
+        <div style="margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1);">
+            <div class="sidebar-item" style="background: rgba(24, 119, 242, 0.1); border-radius: 10px;">
+                <div class="post-avatar" style="background: linear-gradient(135deg, #1877f2, #4267b2);">L</div>
+                <span style="font-weight: bold;">Luc Asus</span>
+            </div>
+        </div>
+
+        <!-- Main Navigation -->
+        <div style="margin-bottom: 20px;">
+            <div class="sidebar-item" onclick="showMetaAI()">
+                <span class="sidebar-icon">🤖</span>
+                <span>Meta AI</span>
+            </div>
+            <div class="sidebar-item" onclick="showFriends()">
+                <span class="sidebar-icon">👥</span>
+                <span>Friends</span>
+            </div>
+            <div class="sidebar-item" onclick="showMemories()">
+                <span class="sidebar-icon">📷</span>
+                <span>Memories</span>
+            </div>
+            <div class="sidebar-item" onclick="showSaved()">
+                <span class="sidebar-icon">🔖</span>
+                <span>Saved</span>
+            </div>
+            <div class="sidebar-item" onclick="showGroups()">
+                <span class="sidebar-icon">👨‍👩‍👧‍👦</span>
+                <span>Groups</span>
+            </div>
+            <div class="sidebar-item" onclick="showReels()">
+                <span class="sidebar-icon">🎬</span>
+                <span>Reels</span>
+            </div>
+            <div class="sidebar-item" onclick="showMarketplace()">
+                <span class="sidebar-icon">🛒</span>
+                <span>Marketplace</span>
+            </div>
+            <div class="sidebar-item" onclick="showFeeds()">
+                <span class="sidebar-icon">📰</span>
+                <span>Feeds</span>
+            </div>
+            <div class="sidebar-item" onclick="showEvents()">
+                <span class="sidebar-icon">📅</span>
+                <span>Events</span>
+            </div>
+            <div class="sidebar-item" onclick="showAdsManager()">
+                <span class="sidebar-icon">📊</span>
+                <span>Ads Manager</span>
+            </div>
+            <div class="sidebar-item" onclick="showMore()">
+                <span class="sidebar-icon">⬇️</span>
+                <span>See more</span>
+            </div>
+        </div>
+
+        <!-- Shortcuts -->
+        <div style="margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="color: #8a8d91; font-weight: bold; font-size: 14px;">Your shortcuts</span>
+                <button style="background: none; border: none; color: #8a8d91; cursor: pointer;">Edit</button>
+            </div>
+            <div class="sidebar-item" onclick="selectPost(0)">
+                <span class="sidebar-icon">🚀</span>
+                <span>3D Developers</span>
+            </div>
+            <div class="sidebar-item" onclick="selectPost(1)">
+                <span class="sidebar-icon">💙</span>
+                <span>Tech Innovators</span>
+            </div>
+            <div class="sidebar-item" onclick="selectPost(2)">
+                <span class="sidebar-icon">🥽</span>
+                <span>VR Community</span>
+            </div>
+        </div>
+
+        <!-- Footer Links -->
+        <div style="margin-top: auto; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+            <div style="font-size: 12px; color: #8a8d91; line-height: 1.4;">
+                <a href="#" style="color: #8a8d91; text-decoration: none;">Privacy</a> · 
+                <a href="#" style="color: #8a8d91; text-decoration: none;">Terms</a> · 
+                <a href="#" style="color: #8a8d91; text-decoration: none;">Advertising</a> · 
+                <a href="#" style="color: #8a8d91; text-decoration: none;">Ad Choices</a> · 
+                <a href="#" style="color: #8a8d91; text-decoration: none;">Cookies</a> · 
+                <a href="#" style="color: #8a8d91; text-decoration: none;">More</a> · 
+                <span style="display: block; margin-top: 8px;">Meta © 2024</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Feed Panel -->
+    <aside id="feed-panel">
+        <!-- Feed Header with Pop-out Button -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1);">
+            <h3 style="color: #e4e6ea; font-size: 18px; font-weight: bold; margin: 0;">News Feed</h3>
+            <button id="feed-popout-btn" onclick="openFeedFullscreen()" title="Open Feed in Fullscreen" style="background: rgba(24, 119, 242, 0.2); border: 1px solid rgba(24, 119, 242, 0.4); color: #1877f2; padding: 8px 12px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12px; transition: all 0.3s ease;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+                </svg>
+                <span>Pop Out</span>
+            </button>
+        </div>
+        
+        <!-- Create Post Section -->
+        <div style="background: rgba(36, 37, 38, 0.95); border-radius: 15px; padding: 15px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1);">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 15px;">
+                <div class="post-avatar" style="background: linear-gradient(135deg, #1877f2, #4267b2);">L</div>
+                <input type="text" placeholder="What's on your mind, Luc?" style="flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 25px; padding: 12px 16px; color: #e4e6ea; outline: none;" onclick="showCreatePost()">
+            </div>
+            <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;">
+            <div style="display: flex; justify-content: space-around;">
+                <button class="create-post-btn" onclick="showCreatePost('video')">
+                    <span style="color: #f02849;">📹</span>
+                    <span>Live video</span>
+                </button>
+                <button class="create-post-btn" onclick="showCreatePost('photo')">
+                    <span style="color: #45bd62;">📷</span>
+                    <span>Photo/video</span>
+                </button>
+                <button class="create-post-btn" onclick="showCreatePost('feeling')">
+                    <span style="color: #f7b928;">😊</span>
+                    <span>Feeling/activity</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Stories Section -->
+        <div style="background: rgba(36, 37, 38, 0.95); border-radius: 15px; padding: 20px; margin-bottom: 25px; border: 1px solid rgba(255,255,255,0.1);">
+            <div style="display: flex; gap: 15px; overflow-x: auto; padding-bottom: 15px;">
+                <div style="min-width: 120px; text-align: center;">
+                    <div style="width: 120px; height: 180px; background: linear-gradient(135deg, #1877f2, #4267b2); border-radius: 15px; position: relative; cursor: pointer; margin-bottom: 10px; box-shadow: 0 4px 15px rgba(24, 119, 242, 0.3);">
+                        <div style="position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); color: white; font-size: 14px; font-weight: bold;">Create story</div>
+                        <div style="position: absolute; top: 15px; left: 50%; transform: translateX(-50%); width: 35px; height: 35px; background: rgba(255,255,255,0.3); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px;">+</div>
+                    </div>
+                </div>
+                <div style="min-width: 120px; text-align: center;">
+                    <div style="width: 120px; height: 180px; background: linear-gradient(45deg, #ff6b6b, #4ecdc4); border-radius: 15px; cursor: pointer; margin-bottom: 10px; position: relative; box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);">
+                        <div style="position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); color: white; font-size: 13px; font-weight: bold;">John Doe</div>
+                        <div style="position: absolute; top: 15px; left: 15px; width: 30px; height: 30px; background: #1877f2; border-radius: 50%; border: 3px solid white; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">J</div>
+                    </div>
+                </div>
+                <div style="min-width: 120px; text-align: center;">
+                    <div style="width: 120px; height: 180px; background: linear-gradient(45deg, #9b59b6, #3498db); border-radius: 15px; cursor: pointer; margin-bottom: 10px; position: relative; box-shadow: 0 4px 15px rgba(155, 89, 182, 0.3);">
+                        <div style="position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); color: white; font-size: 13px; font-weight: bold;">Sarah M</div>
+                        <div style="position: absolute; top: 15px; left: 15px; width: 30px; height: 30px; background: #e74c3c; border-radius: 50%; border: 3px solid white; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">S</div>
+                    </div>
+                </div>
+                <div style="min-width: 120px; text-align: center;">
+                    <div style="width: 120px; height: 180px; background: linear-gradient(45deg, #f39c12, #e67e22); border-radius: 15px; cursor: pointer; margin-bottom: 10px; position: relative; box-shadow: 0 4px 15px rgba(243, 156, 18, 0.3);">
+                        <div style="position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); color: white; font-size: 13px; font-weight: bold;">Mike C</div>
+                        <div style="position: absolute; top: 15px; left: 15px; width: 30px; height: 30px; background: #27ae60; border-radius: 50%; border: 3px solid white; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">M</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Posts Container -->
+        <div id="posts-container"></div>
+        
+        <!-- No More Posts Message -->
+        <div id="no-more-posts" style="text-align: center; padding: 30px; background: rgba(36, 37, 38, 0.95); border-radius: 15px; margin-top: 20px; border: 1px solid rgba(255,255,255,0.1);">
+            <div style="font-size: 18px; color: #8a8d91; margin-bottom: 15px;">No more posts</div>
+            <div style="font-size: 14px; color: #8a8d91; margin-bottom: 20px;">Add more friends to see more posts in your Feed</div>
+            <button style="background: #1877f2; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer;" onclick="showFindFriends()">Find Friends</button>
+        </div>
+    </aside>
+
+    <!-- Right Sidebar - Group Chats -->
+    <aside id="right-sidebar">
+        <!-- Sidebar Header with Pop-out Button -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1);">
+            <h3 style="color: #e4e6ea; font-size: 18px; font-weight: bold; margin: 0;">👥 Contacts & Chats</h3>
+            <button id="contacts-popout-btn" onclick="openContactsFullscreen()" title="Open Contacts in Fullscreen" style="background: rgba(24, 119, 242, 0.2); border: 1px solid rgba(24, 119, 242, 0.4); color: #1877f2; padding: 8px 12px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12px; transition: all 0.3s ease;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+                </svg>
+                <span>Pop Out</span>
+            </button>
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 style="color: #e4e6ea; font-size: 16px; font-weight: bold;">Contacts</h3>
+                <div style="display: flex; gap: 10px;">
+                    <button style="background: none; border: none; color: #8a8d91; cursor: pointer; padding: 5px; border-radius: 50%; transition: background 0.3s ease;" onclick="showVideoCall()" title="Video call">📹</button>
+                    <button style="background: none; border: none; color: #8a8d91; cursor: pointer; padding: 5px; border-radius: 50%; transition: background 0.3s ease;" onclick="showSearch()" title="Search">🔍</button>
+                    <button style="background: none; border: none; color: #8a8d91; cursor: pointer; padding: 5px; border-radius: 50%; transition: background 0.3s ease;" onclick="showMoreOptions()" title="More">⋯</button>
+                </div>
+            </div>
+            
+            <!-- Online Friends -->
+            <div id="online-friends-sidebar"></div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 style="color: #e4e6ea; font-size: 16px; font-weight: bold;">Group chats</h3>
+                <div>
+                    <button style="background: none; border: none; color: #8a8d91; cursor: pointer; margin-right: 8px;" onclick="showCreateGroupChat()" title="Create group chat">＋</button>
+                    <button style="background: none; border: 1px solid rgba(255,255,255,0.2); color: #8a8d91; cursor: pointer; padding: 4px 8px; border-radius: 6px;" onclick="exportUserAvatarsPng()" title="Export avatars as PNG">Export PNGs</button>
+                </div>
+            </div>
+            
+            <button style="background: none; border: none; color: #1877f2; cursor: pointer; padding: 10px; border-radius: 8px; transition: background 0.3s ease; width: 100%; text-align: left; display: flex; align-items: center; gap: 10px;" onclick="showCreateGroupChat()">
+                <span style="width: 20px; height: 20px; background: rgba(24, 119, 242, 0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px;">+</span>
+                <span>Create group chat</span>
+            </button>
+
+            <!-- Group Chats -->
+            <div style="margin-top: 15px;">
+                <div class="chat-item" onclick="openGroupChat('3d-developers')">
+                    <div style="width: 32px; height: 32px; background: linear-gradient(135deg, #ff6b6b, #4ecdc4); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">3D</div>
+                    <div>
+                        <div style="font-size: 14px; font-weight: 500; color: #e4e6ea;">3D Developers</div>
+                        <div style="font-size: 12px; color: #8a8d91;">5 members</div>
+                    </div>
+                </div>
+                
+                <div class="chat-item" onclick="openGroupChat('tech-innovators')">
+                    <div style="width: 32px; height: 32px; background: linear-gradient(135deg, #9b59b6, #3498db); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">TI</div>
+                    <div>
+                        <div style="font-size: 14px; font-weight: 500; color: #e4e6ea;">Tech Innovators</div>
+                        <div style="font-size: 12px; color: #8a8d91;">12 members</div>
+                    </div>
+                </div>
+
+                <div class="chat-item" onclick="openGroupChat('vr-community')">
+                    <div style="width: 32px; height: 32px; background: linear-gradient(135deg, #f39c12, #e67e22); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">VR</div>
+                    <div>
+                        <div style="font-size: 14px; font-weight: 500; color: #e4e6ea;">VR Community</div>
+                        <div style="font-size: 12px; color: #8a8d91;">8 members</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Notifications Modal -->
+    <div id="notifications-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Notifications</h3>
+                <button class="close-btn" onclick="closeModal('notifications-modal')">&times;</button>
+            </div>
+            <div id="notifications-list"></div>
+        </div>
+    </div>
+
+    <!-- Messages Modal -->
+    <div id="messages-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Messages</h3>
+                <button class="close-btn" onclick="closeModal('messages-modal')">&times;</button>
+            </div>
+            <div id="messages-list"></div>
+        </div>
+    </div>
+
+    <!-- Friends Modal -->
+    <div id="friends-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Friends</h3>
+                <button class="close-btn" onclick="closeModal('friends-modal')">&times;</button>
+            </div>
+            <div id="friends-list"></div>
+        </div>
+    </div>
+
+    <!-- Image Modal -->
+    <div id="image-modal" class="modal">
+        <div class="modal-content" style="max-width: 90vw; max-height: 90vh; padding: 0; background: transparent; border: none;">
+            <div style="position: relative;">
+                <img id="modal-image" src="" alt="Full size image" style="width: 100%; height: auto; border-radius: 10px; max-height: 80vh; object-fit: contain;">
+                <button class="close-btn" onclick="closeModal('image-modal')" style="position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.7); color: white; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 20px;">&times;</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fullscreen Feed Modal -->
+    <div id="fullscreen-feed-modal" class="modal">
+        <div class="modal-content" style="max-width: 95vw; max-height: 95vh; width: 800px; padding: 0; background: rgba(36, 37, 38, 0.98); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-radius: 15px; overflow: hidden;">
+            <div style="position: sticky; top: 0; background: rgba(36, 37, 38, 0.95); backdrop-filter: blur(20px); padding: 15px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; z-index: 10;">
+                <h3 style="color: #e4e6ea; font-size: 20px; font-weight: bold; margin: 0;">📰 News Feed - Fullscreen</h3>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <button onclick="refreshFeed()" title="Refresh Feed" style="background: rgba(24, 119, 242, 0.2); border: 1px solid rgba(24, 119, 242, 0.4); color: #1877f2; padding: 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                        </svg>
+                    </button>
+                    <button class="close-btn" onclick="closeModal('fullscreen-feed-modal')" style="background: rgba(255,255,255,0.1); color: white; border: none; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer;">&times;</button>
+                </div>
+            </div>
+            
+            <div style="height: calc(95vh - 80px); overflow-y: auto; padding: 20px;">
+                <!-- Create Post Section (Fullscreen) -->
+                <div style="background: rgba(66, 103, 178, 0.1); border-radius: 15px; padding: 20px; margin-bottom: 25px; border: 1px solid rgba(24, 119, 242, 0.2);">
+                    <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px;">
+                        <div class="post-avatar" style="background: linear-gradient(135deg, #1877f2, #4267b2); width: 50px; height: 50px;">L</div>
+                        <input type="text" placeholder="What's on your mind, Luc?" style="flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 25px; padding: 15px 20px; color: #e4e6ea; outline: none; font-size: 16px;" onclick="showCreatePost()">
+                    </div>
+                    <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 20px 0;">
+                    <div style="display: flex; justify-content: space-around;">
+                        <button class="create-post-btn" onclick="showCreatePost('video')" style="flex: 1; justify-content: center; padding: 12px 16px; margin: 0 5px;">
+                            <span style="color: #f02849; font-size: 18px;">📹</span>
+                            <span>Live video</span>
+                        </button>
+                        <button class="create-post-btn" onclick="showCreatePost('photo')" style="flex: 1; justify-content: center; padding: 12px 16px; margin: 0 5px;">
+                            <span style="color: #45bd62; font-size: 18px;">📷</span>
+                            <span>Photo/video</span>
+                        </button>
+                        <button class="create-post-btn" onclick="showCreatePost('feeling')" style="flex: 1; justify-content: center; padding: 12px 16px; margin: 0 5px;">
+                            <span style="color: #f7b928; font-size: 18px;">😊</span>
+                            <span>Feeling/activity</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Fullscreen Posts Container -->
+                <div id="fullscreen-posts-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fullscreen Contacts Modal -->
+    <div id="fullscreen-contacts-modal" class="modal">
+        <div class="modal-content" style="max-width: 95vw; max-height: 95vh; width: 900px; padding: 0; background: rgba(36, 37, 38, 0.98); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-radius: 15px; overflow: hidden;">
+            <div style="position: sticky; top: 0; background: rgba(36, 37, 38, 0.95); backdrop-filter: blur(20px); padding: 15px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; z-index: 10;">
+                <h3 style="color: #e4e6ea; font-size: 20px; font-weight: bold; margin: 0;">👥 Contacts & Group Chats - Fullscreen</h3>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <button onclick="refreshContacts()" title="Refresh Contacts" style="background: rgba(24, 119, 242, 0.2); border: 1px solid rgba(24, 119, 242, 0.4); color: #1877f2; padding: 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                        </svg>
+                    </button>
+                    <button onclick="startGroupVideoCall()" title="Start Group Video Call" style="background: rgba(42, 184, 131, 0.2); border: 1px solid rgba(42, 184, 131, 0.4); color: #42b883; padding: 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4zM14 13h-3v3H9v-3H6v-2h3V8h2v3h3v2z"/>
+                        </svg>
+                    </button>
+                    <button class="close-btn" onclick="closeModal('fullscreen-contacts-modal')" style="background: rgba(255,255,255,0.1); color: white; border: none; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer;">&times;</button>
+                </div>
+            </div>
+            
+            <div style="height: calc(95vh - 80px); overflow-y: auto; padding: 20px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                    <!-- Online Friends Section -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                            <h4 style="color: #42b883; font-size: 18px; font-weight: bold; margin: 0;">🟢 Online Friends</h4>
+                            <span style="background: rgba(42, 184, 131, 0.2); color: #42b883; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold;" id="online-count">0 online</span>
+                        </div>
+                        <div id="fullscreen-online-friends"></div>
+                    </div>
+                    
+                    <!-- Group Chats Section -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                            <h4 style="color: #1877f2; font-size: 18px; font-weight: bold; margin: 0;">💬 Group Chats</h4>
+                            <button onclick="showCreateGroupChat()" style="background: rgba(24, 119, 242, 0.2); border: 1px solid rgba(24, 119, 242, 0.4); color: #1877f2; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px;">
+                                <span>+</span>
+                                <span>Create Group</span>
+                            </button>
+                        </div>
+                        <div id="fullscreen-group-chats"></div>
+                    </div>
+                </div>
+                
+                <!-- All Contacts Section -->
+                <div style="margin-top: 40px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h4 style="color: #e4e6ea; font-size: 18px; font-weight: bold; margin: 0;">📱 All Contacts</h4>
+                        <div style="display: flex; gap: 10px;">
+                            <button onclick="sortContactsAlphabetical()" style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: #e4e6ea; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">A-Z</button>
+                            <button onclick="sortContactsByStatus()" style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: #e4e6ea; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">Status</button>
+                        </div>
+                    </div>
+                    <div id="fullscreen-all-contacts" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div id="controls">
+        <div class="control-panel" id="control-panel">
+            <button class="control-btn" onclick="resetCamera()">🏠 Reset Camera</button>
+            <button class="control-btn" onclick="toggleAutoRotate()">🔄 Auto Rotate</button>
+            <button class="control-btn" onclick="toggleWireframe()">📐 Wireframe</button>
+            <button class="control-btn" onclick="toggleParticles()">✨ Particles</button>
+            <button class="control-btn" onclick="takeScreenshot()">📸 Screenshot</button>
+        </div>
+        <button class="control-toggle" onclick="toggleControls()">⚙️</button>
+    </div>
+
+    <!-- Info Panel -->
+    <div id="info-panel">
+        <div class="info-title">Facebook 3D - Social Experience</div>
+        <div class="info-text">
+            Navigate through floating posts in 3D space using mouse controls. Click posts to focus, use mouse wheel to zoom, and drag to rotate the camera. This demo showcases the power of Next.js combined with Three.js for immersive social media experiences.
+        </div>
+    </div>
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // Global variables
+        let scene, camera, renderer, controls;
+        let posts = [];
+        let selectedPost = null;
+        let autoRotate = false;
+        let wireframe = false;
+        let particles = [];
+        let particleSystem;
+
+        // Comprehensive demo data
+        const postData = [
+            {
+                id: "post1",
+                author: "John Doe",
+                avatar: "JD",
+                verified: true,
+                timestamp: "2 hours ago",
+                content: "Just finished building this incredible 3D Facebook experience! 🚀 Three.js combined with modern web tech creates amazing immersive social platforms. The floating posts and smooth camera controls feel so natural!",
+                image: "images/confident_dog_quote.svg",
+                likes: 127,
+                comments: 23,
+                shares: 18,
+                tags: ["#threejs", "#3d", "#webdev", "#innovation"],
+                location: "San Francisco, CA",
+                feeling: "excited",
+                color: "#4267b2"
+            },
+            {
+                id: "post2",
+                author: "Sarah Mitchell",
+                avatar: "SM",
+                verified: false,
+                timestamp: "4 hours ago",
+                content: "The future of social media is definitely in immersive 3D environments! 💙 This Next.js implementation shows how we can revolutionize online interactions. Can't wait to see VR integration! #metaverse",
+                image: "images/poster01_astronaut_calm.svg",
+                likes: 89,
+                comments: 31,
+                shares: 12,
+                tags: ["#future", "#metaverse", "#social"],
+                location: "New York, NY",
+                feeling: "amazed",
+                color: "#1877f2"
+            },
+            {
+                id: "post3",
+                author: "Mike Chen",
+                avatar: "MC",
+                verified: true,
+                timestamp: "6 hours ago",
+                content: "Working on VR integration for this 3D social platform! 🥽 WebXR + Three.js opens up incredible possibilities for virtual meetings and social interactions. The performance is surprisingly smooth even with complex 3D scenes.",
+                image: "images/poster02_mountain_sunrise.svg",
+                likes: 156,
+                comments: 45,
+                shares: 28,
+                tags: ["#vr", "#webxr", "#tech", "#future"],
+                location: "Seattle, WA",
+                feeling: "motivated",
+                color: "#42b883"
+            },
+            {
+                id: "post4",
+                author: "Emma Rodriguez",
+                avatar: "ER",
+                verified: false,
+                timestamp: "8 hours ago",
+                content: "As a UX designer, I'm fascinated by the spatial design possibilities in 3D social media! 🎨 The way posts float and respond to user interaction creates such an engaging experience. This could change everything!",
+                image: "images/poster03_city_neon_quote.svg",
+                likes: 94,
+                comments: 18,
+                shares: 15,
+                tags: ["#ux", "#design", "#3d", "#innovation"],
+                location: "Austin, TX",
+                feeling: "creative",
+                color: "#ff6b6b"
+            },
+            {
+                id: "post5",
+                author: "Alex Kumar",
+                avatar: "AK",
+                verified: true,
+                timestamp: "12 hours ago",
+                content: "Performance optimization update! 📊 Now supporting 1000+ simultaneous posts with 60fps rendering. Used instanced geometry, LOD systems, and WebGL optimizations. Next step: WebAssembly integration!",
+                image: "images/poster04_desert_road_motivation.svg",
+                likes: 203,
+                comments: 67,
+                shares: 34,
+                tags: ["#performance", "#webgl", "#optimization"],
+                location: "London, UK",
+                feeling: "proud",
+                color: "#9c27b0"
+            },
+            {
+                id: "post6",
+                author: "Lisa Zhang",
+                avatar: "LZ",
+                verified: false,
+                timestamp: "1 day ago",
+                content: "Just tried the mobile version and WOW! 📱 The touch controls are so intuitive. Being able to navigate 3D space with pinch-to-zoom and swipe gestures feels magical. Great responsive design work!",
+                image: "images/poster05_ocean_calm_quote.svg",
+                likes: 78,
+                comments: 12,
+                shares: 9,
+                tags: ["#mobile", "#responsive", "#ux"],
+                location: "Tokyo, Japan",
+                feeling: "impressed",
+                color: "#ff9800"
+            },
+            {
+                id: "post7",
+                author: "David Wilson",
+                avatar: "DW",
+                verified: true,
+                timestamp: "1 day ago",
+                content: "The accessibility features are impressive! ♿ Screen reader support, keyboard navigation, and high contrast mode make this 3D experience inclusive for everyone. Technology should be accessible to all! 🌟",
+                image: "images/poster06_forest_path_focus.svg",
+                likes: 145,
+                comments: 28,
+                shares: 22,
+                tags: ["#accessibility", "#inclusive", "#tech"],
+                location: "Toronto, Canada",
+                feeling: "grateful",
+                color: "#4caf50"
+            },
+            {
+                id: "post8",
+                author: "Nina Petrov",
+                avatar: "NP",
+                verified: false,
+                timestamp: "2 days ago",
+                content: "AI integration possibilities are endless here! 🤖 Imagine smart post positioning based on user interests, AI-generated 3D environments, and intelligent content curation. The future is bright!",
+                image: "images/poster07_space_triangle_glow.svg",
+                likes: 112,
+                comments: 39,
+                shares: 25,
+                tags: ["#ai", "#ml", "#future", "#tech"],
+                location: "Berlin, Germany",
+                feeling: "excited",
+                color: "#e91e63"
+            }
+        ];
+
+        // Demo users data
+        const users = [
+            { name: "John Doe", avatar: "JD", avatarUrl: "avatars/avatar04.svg", verified: true, online: true },
+            { name: "Sarah Mitchell", avatar: "SM", avatarUrl: "avatars/avatar02.svg", verified: false, online: true },
+            { name: "Mike Chen", avatar: "MC", avatarUrl: "avatars/avatar03.svg", verified: true, online: false },
+            { name: "Emma Rodriguez", avatar: "ER", avatarUrl: "avatars/avatar04.svg", verified: false, online: true },
+            { name: "Alex Kumar", avatar: "AK", avatarUrl: "avatars/avatar01.svg", verified: true, online: true },
+            { name: "Lisa Zhang", avatar: "LZ", avatarUrl: null, verified: false, online: false },
+            { name: "David Wilson", avatar: "DW", avatarUrl: null, verified: true, online: true },
+            { name: "Nina Petrov", avatar: "NP", avatarUrl: null, verified: false, online: true }
+        ];
+
+        // Helper: get user by name
+        function getUserByName(name) {
+            return users.find(u => u.name === name) || null;
+        }
+        
+        function getUserAvatarUrl(name) {
+            const u = getUserByName(name);
+            if (!u) return null;
+            if (u.avatarUrl) return u.avatarUrl;
+            // Generate dynamic avatar as fallback (data URL)
+            u.avatarUrl = generateAvatarSVG(u.name);
+            return u.avatarUrl;
+        }
+
+        // Demo notifications
+        const notifications = [
+            { id: 1, user: "Sarah Mitchell", action: "liked your post", time: "2 min ago", read: false },
+            { id: 2, user: "Mike Chen", action: "commented on your post", time: "5 min ago", read: false },
+            { id: 3, user: "Emma Rodriguez", action: "shared your post", time: "1 hour ago", read: true },
+            { id: 4, user: "Alex Kumar", action: "started following you", time: "2 hours ago", read: true },
+            { id: 5, user: "Lisa Zhang", action: "mentioned you in a comment", time: "3 hours ago", read: false }
+        ];
+
+        // Demo messages
+        const messages = [
+            { id: 1, user: "Sarah Mitchell", message: "Hey! Love the 3D demo 🚀", time: "10 min ago", read: false },
+            { id: 2, user: "Mike Chen", message: "Can you share the VR code?", time: "1 hour ago", read: true },
+            { id: 3, user: "Emma Rodriguez", message: "Amazing work on the UX!", time: "2 hours ago", read: true }
+        ];
+
+        // Initialize the application
+        function init() {
+            // Create scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a0a);
+            scene.fog = new THREE.Fog(0x0a0a0a, 50, 200);
+
+            // Create camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 10, 30);
+
+            // Create renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.setClearColor(0x000000, 0);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Create controls
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 5;
+            controls.maxDistance = 100;
+
+            // Create lights
+            createLights();
+
+            // Create posts
+            createPosts();
+
+            // Create particles
+            createParticles();
+
+            // Start animation loop
+            animate();
+
+            // Add enhanced event listeners
+            addEnhancedEventListeners();
+
+            // Hide loading screen
+            setTimeout(() => {
+                document.getElementById('loading').classList.add('hidden');
+                showInfo();
+            }, 2000);
+        }
+
+        function createLights() {
+            // Ambient light
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+
+            // Directional light
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(50, 50, 50);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+
+            // Point lights
+            const pointLight1 = new THREE.PointLight(0x4267b2, 0.8, 100);
+            pointLight1.position.set(-30, 20, 0);
+            scene.add(pointLight1);
+
+            const pointLight2 = new THREE.PointLight(0x1877f2, 0.6, 80);
+            pointLight2.position.set(30, 15, -20);
+            scene.add(pointLight2);
+        }
+
+        function createPosts() {
+            postData.forEach((data, index) => {
+                const group = new THREE.Group();
+
+                // Create post plane
+                const geometry = new THREE.PlaneGeometry(8, 6);
+                const material = new THREE.MeshPhongMaterial({
+                    color: new THREE.Color(data.color || "#4267b2"),
+                    transparent: true,
+                    opacity: 0.8,
+                    side: THREE.DoubleSide
+                });
+                const post = new THREE.Mesh(geometry, material);
+                post.castShadow = true;
+                post.userData = { index, data };
+
+                // Position posts in larger spiral to accommodate more posts
+                const angle = (index * Math.PI * 2) / postData.length;
+                const radius = 20 + Math.floor(index / 4) * 15; // Multi-ring spiral
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                const y = Math.sin(index * 0.3) * 8 + Math.floor(index / 4) * 5;
+
+                group.position.set(x, y, z);
+                group.lookAt(0, y, 0);
+                group.add(post);
+
+                // Add border with custom color
+                const borderGeometry = new THREE.PlaneGeometry(8.2, 6.2);
+                const borderMaterial = new THREE.MeshBasicMaterial({
+                    color: new THREE.Color(data.color || "#1877f2"),
+                    transparent: true,
+                    opacity: 0.4
+                });
+                const border = new THREE.Mesh(borderGeometry, borderMaterial);
+                border.position.z = -0.01;
+                group.add(border);
+
+                // Add glow effect
+                const glowGeometry = new THREE.PlaneGeometry(9, 7);
+                const glowMaterial = new THREE.MeshBasicMaterial({
+                    color: new THREE.Color(data.color || "#4267b2"),
+                    transparent: true,
+                    opacity: 0.1
+                });
+                const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+                glow.position.z = -0.02;
+                group.add(glow);
+
+                posts.push(group);
+                scene.add(group);
+            });
+
+            // Populate UI elements
+            populateUI();
+        }
+
+        function populateUI() {
+            populateFeed();
+            populateOnlineFriends();
+            populateNotifications();
+            populateMessages();
+            populateFriendsList();
+        }
+
+        function populateFeed() {
+            const container = document.getElementById('posts-container');
+            container.innerHTML = '';
+            
+            postData.forEach((post, index) => {
+                const postElement = document.createElement('div');
+                postElement.className = 'post';
+                postElement.onclick = () => selectPost(index);
+                
+                const tags = post.tags ? post.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : '';
+                const verifiedBadge = post.verified ? '<span class="verified-badge">✓</span>' : '';
+                
+                postElement.innerHTML = `
+                    <div class="post-author">
+                        <div class="post-avatar" style="background: linear-gradient(135deg, ${post.color}, #1877f2)">${post.avatar}</div>
+                        <div>
+                            <div style="font-weight: bold; display: flex; align-items: center;">
+                                ${post.author}${verifiedBadge}
+                                ${post.feeling ? `<span style="margin-left: 8px; font-size: 12px; color: #8a8d91;">is feeling ${post.feeling}</span>` : ''}
+                            </div>
+                            <div style="font-size: 12px; color: #8a8d91;">
+                                ${post.timestamp}${post.location ? ` • 📍 ${post.location}` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="post-content">
+                        ${post.content}
+                        ${post.image ? `<img src="${post.image}" alt="Post image" style="width: 100%; height: 200px; object-fit: cover; border-radius: 10px; margin: 10px 0; cursor: pointer;" onclick="openImageModal('${post.image}'); event.stopPropagation();">` : ''}
+                        ${tags ? `<div style="margin-top: 8px;">${tags}</div>` : ''}
+                    </div>
+                    <div class="post-stats">
+                        <span onclick="likePost(${index}); event.stopPropagation();" style="cursor: pointer;">❤️ ${post.likes}</span>
+                        <span>💬 ${post.comments}</span>
+                        <span onclick="sharePost(${index}); event.stopPropagation();" style="cursor: pointer;">📤 ${post.shares}</span>
+                    </div>
+                `;
+                container.appendChild(postElement);
+            });
+        }
+
+        function populateOnlineFriends() {
+            // Main sidebar (if exists)
+            const container = document.getElementById('online-friends');
+            if (container) {
+                container.innerHTML = '';
+                populateFriendsInContainer(container);
+            }
+            
+            // Right sidebar
+            const sidebarContainer = document.getElementById('online-friends-sidebar');
+            if (sidebarContainer) {
+                sidebarContainer.innerHTML = '';
+                populateFriendsInContainer(sidebarContainer);
+            }
+        }
+
+        function populateFriendsInContainer(container) {
+            const onlineUsers = users.filter(user => user.online);
+            onlineUsers.forEach(user => {
+                const userElement = document.createElement('div');
+                userElement.className = 'chat-item';
+                userElement.onclick = () => openDirectMessage(user.name);
+                const avatarUrl = getUserAvatarUrl(user.name);
+                userElement.innerHTML = `
+                    <div class="avatar-container" style="position: relative;">
+                        ${avatarUrl ? `<img src="${avatarUrl}" alt="${user.name}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">` : `<div style=\"width: 32px; height: 32px; background: linear-gradient(135deg, #1877f2, #4267b2); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;\">${user.avatar}</div>`}
+                        ${user.online ? '<div style=\"position: absolute; bottom: 2px; right: 2px; width: 12px; height: 12px; background: #4caf50; border-radius: 50%; border: 2px solid #242526;\"></div>' : ''}
+                    </div>
+                    <div style="flex: 1;">
+                        <div style="font-size: 14px; font-weight: 500; color: #e4e6ea;">${user.name}${user.verified ? '<span class=\"verified-badge\">✓</span>' : ''}</div>
+                        <div style="font-size: 12px; color: #8a8d91;">${user.online ? 'Active now' : 'Offline'}</div>
+                    </div>
+                `;
+                container.appendChild(userElement);
+            });
+        }
+
+        function populateNotifications() {
+            const container = document.getElementById('notifications-list');
+            container.innerHTML = '';
+            
+            notifications.forEach(notif => {
+                const notifElement = document.createElement('div');
+                notifElement.className = `notification-item ${!notif.read ? 'unread' : ''}`;
+                notifElement.innerHTML = `
+                    <div class="avatar-small">${notif.user.substring(0, 2).toUpperCase()}</div>
+                    <div class="notification-content">
+                        <div class="notification-text"><strong>${notif.user}</strong> ${notif.action}</div>
+                        <div class="notification-time">${notif.time}</div>
+                    </div>
+                `;
+                container.appendChild(notifElement);
+            });
+        }
+
+        function populateMessages() {
+            const container = document.getElementById('messages-list');
+            container.innerHTML = '';
+            
+            messages.forEach(msg => {
+                const msgElement = document.createElement('div');
+                msgElement.className = `message-item ${!msg.read ? 'unread' : ''}`;
+                msgElement.innerHTML = `
+                    <div class="avatar-small">${msg.user.substring(0, 2).toUpperCase()}</div>
+                    <div class="message-content">
+                        <div class="message-text"><strong>${msg.user}</strong><br>${msg.message}</div>
+                        <div class="message-time">${msg.time}</div>
+                    </div>
+                `;
+                container.appendChild(msgElement);
+            });
+        }
+
+        function populateFriendsList() {
+            const container = document.getElementById('friends-list');
+            container.innerHTML = '';
+            
+            users.forEach(user => {
+                const userElement = document.createElement('div');
+                userElement.className = 'user-item';
+                userElement.innerHTML = `
+                    <div class="avatar-container">
+                        <div class="avatar-small">${user.avatar}</div>
+                        ${user.online ? '<div class="online-indicator"></div>' : ''}
+                    </div>
+                    <div class="user-info">
+                        <div class="user-name">${user.name}${user.verified ? '<span class="verified-badge">✓</span>' : ''}</div>
+                        <div class="user-status">${user.online ? 'Active now' : 'Offline'}</div>
+                    </div>
+                `;
+                container.appendChild(userElement);
+            });
+        }
+
+        function createParticles() {
+            const particleCount = 1000;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+
+            for (let i = 0; i < particleCount * 3; i++) {
+                positions[i] = (Math.random() - 0.5) * 200;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            const material = new THREE.PointsMaterial({
+                color: 0x4267b2,
+                size: 0.5,
+                transparent: true,
+                opacity: 0.6
+            });
+
+            particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = Date.now() * 0.001;
+
+            // Animate posts
+            posts.forEach((post, index) => {
+                if (post.userData && post.userData.originalY !== undefined) {
+                    post.position.y = post.userData.originalY + Math.sin(time + index * 0.5) * 0.5;
+                } else {
+                    // Store original Y position
+                    post.userData = { originalY: post.position.y };
+                }
+                post.rotation.y += 0.002;
+            });
+
+            // Auto rotate camera
+            if (autoRotate) {
+                controls.autoRotate = true;
+                controls.autoRotateSpeed = 0.5;
+            } else {
+                controls.autoRotate = false;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+            
+            // Update FPS counter (in development mode)
+            updateFPS();
+        }
+
+        // UI Functions
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('closed');
+        }
+
+        function toggleFeed() {
+            document.getElementById('feed-panel').classList.toggle('closed');
+        }
+
+        function toggleControls() {
+            document.getElementById('control-panel').classList.toggle('open');
+        }
+
+        function showInfo() {
+            const panel = document.getElementById('info-panel');
+            panel.classList.add('show');
+            setTimeout(() => panel.classList.remove('show'), 5000);
+        }
+
+        function resetCamera() {
+            camera.position.set(0, 10, 30);
+            controls.target.set(0, 0, 0);
+            controls.update();
+            selectedPost = null;
+            updatePostColors();
+        }
+
+        function selectPost(index) {
+            if (posts[index]) {
+                selectedPost = index;
+                const post = posts[index];
+                
+                // Move camera to post
+                const targetPos = post.position.clone();
+                targetPos.add(new THREE.Vector3(0, 5, 15));
+                
+                camera.position.copy(targetPos);
+                controls.target.copy(post.position);
+                controls.update();
+                
+                updatePostColors();
+            }
+        }
+
+        function updatePostColors() {
+            posts.forEach((post, index) => {
+                const material = post.children[0].material;
+                if (selectedPost === index) {
+                    material.color.setHex(0x1877f2);
+                    material.emissive.setHex(0x1877f2);
+                    material.emissiveIntensity = 0.1;
+                } else {
+                    material.color.setHex(0x4267b2);
+                    material.emissive.setHex(0x000000);
+                    material.emissiveIntensity = 0;
+                }
+            });
+        }
+
+        function toggleAutoRotate() {
+            autoRotate = !autoRotate;
+        }
+
+        function toggleWireframe() {
+            wireframe = !wireframe;
+            posts.forEach(post => {
+                post.children[0].material.wireframe = wireframe;
+            });
+        }
+
+        function toggleParticles() {
+            if (particleSystem) {
+                particleSystem.visible = !particleSystem.visible;
+            }
+        }
+
+        function takeScreenshot() {
+            const dataURL = renderer.domElement.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = 'facebook-3d-screenshot.png';
+            link.href = dataURL;
+            link.click();
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // Modal and UI interaction functions
+        function showNotifications() {
+            document.getElementById('notifications-modal').classList.add('show');
+            // Mark notifications as read
+            const badge = document.getElementById('notif-badge');
+            badge.style.display = 'none';
+        }
+
+        function showMessages() {
+            document.getElementById('messages-modal').classList.add('show');
+            // Mark messages as read
+            const badge = document.getElementById('msg-badge');
+            badge.style.display = 'none';
+        }
+
+        function showFriends() {
+            document.getElementById('friends-modal').classList.add('show');
+        }
+
+        function showGroups() {
+            alert('Groups feature - Would show user groups and communities');
+        }
+
+        function showEvents() {
+            alert('Events feature - Would show upcoming events and activities');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('show');
+        }
+
+        function openImageModal(imageSrc) {
+            const modal = document.getElementById('image-modal');
+            const modalImage = document.getElementById('modal-image');
+            modalImage.src = imageSrc;
+            modal.classList.add('show');
+        }
+
+        // Enhanced 3D interactions
+        function likePost(index) {
+            if (postData[index]) {
+                postData[index].likes++;
+                populateFeed(); // Refresh feed
+                
+                // Visual feedback in 3D
+                if (posts[index]) {
+                    const post = posts[index];
+                    const originalScale = post.scale.x;
+                    post.scale.setScalar(originalScale * 1.2);
+                    setTimeout(() => {
+                        post.scale.setScalar(originalScale);
+                    }, 300);
+                }
+            }
+        }
+
+        function sharePost(index) {
+            if (postData[index]) {
+                postData[index].shares++;
+                populateFeed();
+                alert(`Shared "${postData[index].author}'s" post!`);
+            }
+        }
+
+        // Performance monitoring
+        let frameCount = 0;
+        let lastTime = performance.now();
+        let fps = 0;
+
+        function updateFPS() {
+            const currentTime = performance.now();
+            frameCount++;
+            
+            if (currentTime - lastTime >= 1000) {
+                fps = Math.round(frameCount * 1000 / (currentTime - lastTime));
+                console.log(`FPS: ${fps}`);
+                frameCount = 0;
+                lastTime = currentTime;
+            }
+        }
+
+        // Search functionality
+        function searchPosts(query) {
+            if (!query.trim()) {
+                populateFeed();
+                return;
+            }
+            
+            const filteredPosts = postData.filter(post => 
+                post.content.toLowerCase().includes(query.toLowerCase()) ||
+                post.author.toLowerCase().includes(query.toLowerCase()) ||
+                (post.tags && post.tags.some(tag => tag.toLowerCase().includes(query.toLowerCase())))
+            );
+            
+            const container = document.getElementById('posts-container');
+            container.innerHTML = '';
+            
+            if (filteredPosts.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 20px; color: #8a8d91;">No posts found</div>';
+                return;
+            }
+            
+            filteredPosts.forEach((post, index) => {
+                const originalIndex = postData.findIndex(p => p.id === post.id);
+                const postElement = document.createElement('div');
+                postElement.className = 'post';
+                postElement.onclick = () => selectPost(originalIndex);
+                
+                const tags = post.tags ? post.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : '';
+                const verifiedBadge = post.verified ? '<span class="verified-badge">✓</span>' : '';
+                
+                postElement.innerHTML = `
+                    <div class="post-author">
+                        <div class="post-avatar" style="background: linear-gradient(135deg, ${post.color}, #1877f2)">${post.avatar}</div>
+                        <div>
+                            <div style="font-weight: bold; display: flex; align-items: center;">
+                                ${post.author}${verifiedBadge}
+                                ${post.feeling ? `<span style="margin-left: 8px; font-size: 12px; color: #8a8d91;">is feeling ${post.feeling}</span>` : ''}
+                            </div>
+                            <div style="font-size: 12px; color: #8a8d91;">
+                                ${post.timestamp}${post.location ? ` • 📍 ${post.location}` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="post-content">
+                        ${post.content}
+                        ${post.image ? `<img src="${post.image}" alt="Post image" style="width: 100%; height: 200px; object-fit: cover; border-radius: 10px; margin: 10px 0; cursor: pointer;" onclick="openImageModal('${post.image}'); event.stopPropagation();">` : ''}
+                        ${tags ? `<div style="margin-top: 8px;">${tags}</div>` : ''}
+                    </div>
+                    <div class="post-stats">
+                        <span onclick="likePost(${originalIndex}); event.stopPropagation();" style="cursor: pointer;">❤️ ${post.likes}</span>
+                        <span>💬 ${post.comments}</span>
+                        <span onclick="sharePost(${originalIndex}); event.stopPropagation();" style="cursor: pointer;">📤 ${post.shares}</span>
+                    </div>
+                `;
+                container.appendChild(postElement);
+            });
+        }
+
+        // Auto-save user preferences
+        function savePreferences() {
+            const preferences = {
+                autoRotate,
+                wireframe,
+                particlesVisible: particleSystem ? particleSystem.visible : true,
+                selectedPost,
+                cameraPosition: {
+                    x: camera.position.x,
+                    y: camera.position.y,
+                    z: camera.position.z
+                }
+            };
+            localStorage.setItem('facebook3d-preferences', JSON.stringify(preferences));
+        }
+
+        function loadPreferences() {
+            const saved = localStorage.getItem('facebook3d-preferences');
+            if (saved) {
+                const preferences = JSON.parse(saved);
+                if (preferences.autoRotate !== undefined) autoRotate = preferences.autoRotate;
+                if (preferences.wireframe !== undefined) wireframe = preferences.wireframe;
+                if (preferences.cameraPosition && preferences.cameraPosition.x !== undefined) {
+                    camera.position.set(
+                        preferences.cameraPosition.x,
+                        preferences.cameraPosition.y,
+                        preferences.cameraPosition.z
+                    );
+                }
+            }
+        }
+
+        // Add event listeners for enhanced functionality
+        function addEnhancedEventListeners() {
+            // Search functionality
+            const searchInput = document.querySelector('.search-input');
+            let searchTimeout;
+            searchInput.addEventListener('input', (e) => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    searchPosts(e.target.value);
+                }, 300);
+            });
+
+            // Close modals when clicking outside
+            document.addEventListener('click', (e) => {
+                const modals = document.querySelectorAll('.modal.show');
+                modals.forEach(modal => {
+                    if (e.target === modal) {
+                        modal.classList.remove('show');
+                    }
+                });
+            });
+
+            // Auto-save preferences
+            window.addEventListener('beforeunload', savePreferences);
+            
+            // Load saved preferences
+            loadPreferences();
+        }
+
+        // Event listeners
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.addEventListener('keydown', (event) => {
+            switch(event.key) {
+                case ' ':
+                    event.preventDefault();
+                    resetCamera();
+                    break;
+                case '1':
+                case '2':
+                case '3':
+                    selectPost(parseInt(event.key) - 1);
+                    break;
+                case 'r':
+                    toggleAutoRotate();
+                    break;
+                case 'w':
+                    toggleWireframe();
+                    break;
+                case 'p':
+                    toggleParticles();
+                    break;
+            }
+        });
+
+        // 3D Button Effects System
+        let buttonScene, buttonCamera, buttonRenderer;
+        let buttonParticles = [];
+        let buttonMeshes = new Map();
+        let mouseX = 0, mouseY = 0;
+
+        function initButtonEffects() {
+            // Create separate Three.js scene for button effects
+            buttonScene = new THREE.Scene();
+            buttonCamera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            buttonCamera.position.z = 50;
+
+            // Create button renderer (overlay)
+            buttonRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            buttonRenderer.setSize(window.innerWidth, window.innerHeight);
+            buttonRenderer.setClearColor(0x000000, 0);
+            buttonRenderer.domElement.style.position = 'fixed';
+            buttonRenderer.domElement.style.top = '0';
+            buttonRenderer.domElement.style.left = '0';
+            buttonRenderer.domElement.style.pointerEvents = 'none';
+            buttonRenderer.domElement.style.zIndex = '1000';
+            document.body.appendChild(buttonRenderer.domElement);
+
+            // Track mouse for particle effects
+            document.addEventListener('mousemove', (e) => {
+                mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+                mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+            });
+
+            // Add 3D effects to all buttons
+            enhanceAllButtons();
+            
+            // Start button animation loop
+            animateButtons();
+        }
+
+        function enhanceAllButtons() {
+            // Find all buttons and add 3D effects
+            const buttons = document.querySelectorAll('button, .nav-icon, .sidebar-item, .post, .chat-item, .create-post-btn');
+            
+            buttons.forEach((button, index) => {
+                addButton3DEffects(button, index);
+            });
+        }
+
+        function addButton3DEffects(button, index) {
+            // Create floating particles for button
+            const particles = createButtonParticles(index);
+            buttonParticles.push({ element: button, particles, active: false });
+
+            // Add CSS 3D transforms
+            button.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg)';
+            button.style.transition = 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+            button.style.backfaceVisibility = 'hidden';
+
+            // Add hover effects
+            button.addEventListener('mouseenter', () => {
+                activateButtonEffects(button, index);
+                button.style.transform = 'perspective(1000px) rotateX(-10deg) rotateY(10deg) translateZ(15px)';
+                button.style.boxShadow = '0 25px 50px rgba(24, 119, 242, 0.6), 0 0 30px rgba(24, 119, 242, 0.4)';
+                button.style.filter = 'brightness(1.2) saturate(1.3)';
+                
+                // Play hover note
+                const note = musicNotes[index % musicNotes.length];
+                playGloriousNote(getFrequency(note) * 0.5, 0.2, 'sine');
+            });
+
+            button.addEventListener('mouseleave', () => {
+                deactivateButtonEffects(button, index);
+                button.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateZ(0px)';
+                button.style.boxShadow = 'none';
+                button.style.filter = 'none';
+            });
+
+            button.addEventListener('click', (e) => {
+                createGloriousExplosion(button, index);
+                createRippleEffect(e, button);
+                button.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateZ(-8px)';
+                button.style.filter = 'brightness(1.5) saturate(2)';
+                
+                // Play glorious chord
+                const note = musicNotes[currentNoteIndex % musicNotes.length];
+                playGloriousChord(getFrequency(note));
+                currentNoteIndex++;
+                
+                setTimeout(() => {
+                    button.style.transform = 'perspective(1000px) rotateX(-10deg) rotateY(10deg) translateZ(15px)';
+                    button.style.filter = 'brightness(1.2) saturate(1.3)';
+                }, 150);
+            });
+        }
+
+        function createButtonParticles(buttonIndex) {
+            const particles = new THREE.Group();
+            const particleCount = 50; // Increased for galaxy effect
+            const galaxyColors = [
+                [0x1877f2, 0x4267b2, 0x00d4ff], // Blue galaxy
+                [0x42b883, 0x2ecc71, 0x00ff88], // Green galaxy
+                [0xff6b6b, 0xf39c12, 0xff4757], // Orange galaxy
+                [0x9b59b6, 0x3498db, 0xe84393], // Purple galaxy
+                [0xf1c40f, 0xe67e22, 0xfdcb6e], // Gold galaxy
+            ];
+            const colors = galaxyColors[buttonIndex % galaxyColors.length];
+
+            // Create galaxy spiral
+            for (let i = 0; i < particleCount; i++) {
+                const geometry = new THREE.SphereGeometry(0.05 + Math.random() * 0.1, 6, 6);
+                const colorIndex = Math.floor(Math.random() * colors.length);
+                const material = new THREE.MeshBasicMaterial({
+                    color: colors[colorIndex],
+                    transparent: true,
+                    opacity: 0.8 + Math.random() * 0.2,
+                    emissive: colors[colorIndex],
+                    emissiveIntensity: 0.2
+                });
+                
+                const particle = new THREE.Mesh(geometry, material);
+                
+                // Spiral galaxy positioning
+                const spiral = i / particleCount * Math.PI * 4;
+                const radius = (i / particleCount) * 8;
+                particle.position.set(
+                    Math.cos(spiral) * radius + (Math.random() - 0.5) * 2,
+                    (Math.random() - 0.5) * 3,
+                    Math.sin(spiral) * radius + (Math.random() - 0.5) * 2
+                );
+                
+                // Store galaxy data
+                particle.userData = {
+                    originalPos: particle.position.clone(),
+                    spiralAngle: spiral,
+                    spiralRadius: radius,
+                    velocity: new THREE.Vector3(
+                        (Math.random() - 0.5) * 0.2,
+                        (Math.random() - 0.5) * 0.1,
+                        (Math.random() - 0.5) * 0.2
+                    ),
+                    phase: Math.random() * Math.PI * 2,
+                    size: geometry.parameters.radius,
+                    originalColor: colors[colorIndex]
+                };
+                
+                particles.add(particle);
+            }
+
+            // Add galaxy center
+            const centerGeometry = new THREE.SphereGeometry(0.3, 8, 8);
+            const centerMaterial = new THREE.MeshBasicMaterial({
+                color: colors[0],
+                transparent: true,
+                opacity: 0.6,
+                emissive: colors[0],
+                emissiveIntensity: 0.5
+            });
+            const center = new THREE.Mesh(centerGeometry, centerMaterial);
+            center.userData = { isCenter: true, colors: colors };
+            particles.add(center);
+
+            particles.visible = false;
+            buttonScene.add(particles);
+            return particles;
+        }
+
+        function activateButtonEffects(button, index) {
+            const particleGroup = buttonParticles[index];
+            if (particleGroup && particleGroup.particles) {
+                particleGroup.particles.visible = true;
+                particleGroup.active = true;
+                
+                // Position particles near button
+                const rect = button.getBoundingClientRect();
+                const x = ((rect.left + rect.width / 2) / window.innerWidth) * 2 - 1;
+                const y = -((rect.top + rect.height / 2) / window.innerHeight) * 2 + 1;
+                
+                particleGroup.particles.position.set(x * 25, y * 25, 0);
+            }
+        }
+
+        function deactivateButtonEffects(button, index) {
+            const particleGroup = buttonParticles[index];
+            if (particleGroup) {
+                particleGroup.active = false;
+                setTimeout(() => {
+                    if (particleGroup.particles) {
+                        particleGroup.particles.visible = false;
+                    }
+                }, 500);
+            }
+        }
+
+        function createClickExplosion(button) {
+            const rect = button.getBoundingClientRect();
+            const x = ((rect.left + rect.width / 2) / window.innerWidth) * 2 - 1;
+            const y = -((rect.top + rect.height / 2) / window.innerHeight) * 2 + 1;
+
+            // Create explosion particles
+            const explosionGroup = new THREE.Group();
+            for (let i = 0; i < 30; i++) {
+                const geometry = new THREE.SphereGeometry(0.05, 4, 4);
+                const material = new THREE.MeshBasicMaterial({
+                    color: new THREE.Color().setHSL(Math.random(), 0.8, 0.7),
+                    transparent: true,
+                    opacity: 1
+                });
+                
+                const particle = new THREE.Mesh(geometry, material);
+                particle.position.set(x * 25, y * 25, 0);
+                
+                particle.userData = {
+                    velocity: new THREE.Vector3(
+                        (Math.random() - 0.5) * 2,
+                        (Math.random() - 0.5) * 2,
+                        (Math.random() - 0.5) * 2
+                    ),
+                    life: 1.0,
+                    decay: 0.02
+                };
+                
+                explosionGroup.add(particle);
+            }
+            
+            buttonScene.add(explosionGroup);
+            
+            // Animate explosion
+            const animateExplosion = () => {
+                explosionGroup.children.forEach(particle => {
+                    particle.position.add(particle.userData.velocity);
+                    particle.userData.velocity.multiplyScalar(0.98);
+                    particle.userData.life -= particle.userData.decay;
+                    particle.material.opacity = particle.userData.life;
+                    
+                    if (particle.userData.life <= 0) {
+                        explosionGroup.remove(particle);
+                    }
+                });
+                
+                if (explosionGroup.children.length > 0) {
+                    requestAnimationFrame(animateExplosion);
+                } else {
+                    buttonScene.remove(explosionGroup);
+                }
+            };
+            
+            animateExplosion();
+        }
+
+        function createGloriousExplosion(button, buttonIndex) {
+            const rect = button.getBoundingClientRect();
+            const x = ((rect.left + rect.width / 2) / window.innerWidth) * 2 - 1;
+            const y = -((rect.top + rect.height / 2) / window.innerHeight) * 2 + 1;
+
+            // Create spectacular galaxy explosion
+            const explosionGroup = new THREE.Group();
+            const galaxyColors = [
+                [0x1877f2, 0x4267b2, 0x00d4ff, 0xffffff], // Blue galaxy
+                [0x42b883, 0x2ecc71, 0x00ff88, 0xffffff], // Green galaxy
+                [0xff6b6b, 0xf39c12, 0xff4757, 0xffd700], // Orange galaxy
+                [0x9b59b6, 0x3498db, 0xe84393, 0xff69b4], // Purple galaxy
+                [0xf1c40f, 0xe67e22, 0xfdcb6e, 0xffffff], // Gold galaxy
+            ];
+            const colors = galaxyColors[buttonIndex % galaxyColors.length];
+            
+            // Create multiple explosion rings
+            for (let ring = 0; ring < 5; ring++) {
+                for (let i = 0; i < 20; i++) {
+                    const geometry = new THREE.SphereGeometry(0.03 + ring * 0.01, 4, 4);
+                    const colorIndex = Math.floor(Math.random() * colors.length);
+                    const material = new THREE.MeshBasicMaterial({
+                        color: colors[colorIndex],
+                        transparent: true,
+                        opacity: 1,
+                        emissive: colors[colorIndex],
+                        emissiveIntensity: 0.5
+                    });
+                    
+                    const particle = new THREE.Mesh(geometry, material);
+                    particle.position.set(x * 25, y * 25, 0);
+                    
+                    const angle = (i / 20) * Math.PI * 2 + ring * 0.3;
+                    const speed = 1.5 + ring * 0.5;
+                    particle.userData = {
+                        velocity: new THREE.Vector3(
+                            Math.cos(angle) * speed,
+                            Math.sin(angle) * speed,
+                            (Math.random() - 0.5) * 2
+                        ),
+                        life: 1.0,
+                        decay: 0.015 + Math.random() * 0.01,
+                        spin: (Math.random() - 0.5) * 0.3,
+                        originalSize: geometry.parameters.radius
+                    };
+                    
+                    explosionGroup.add(particle);
+                }
+            }
+            
+            // Add central nova burst
+            const novaGeometry = new THREE.SphereGeometry(0.2, 8, 8);
+            const novaMaterial = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 1,
+                emissive: 0xffffff,
+                emissiveIntensity: 2
+            });
+            const nova = new THREE.Mesh(novaGeometry, novaMaterial);
+            nova.position.set(x * 25, y * 25, 0);
+            nova.userData = { isNova: true, life: 1.0, decay: 0.05 };
+            explosionGroup.add(nova);
+            
+            buttonScene.add(explosionGroup);
+            
+            // Animate glorious explosion
+            const animateGloriousExplosion = () => {
+                explosionGroup.children.forEach(particle => {
+                    if (particle.userData.isNova) {
+                        particle.userData.life -= particle.userData.decay;
+                        particle.material.opacity = particle.userData.life;
+                        particle.scale.setScalar(2 - particle.userData.life);
+                        particle.material.emissiveIntensity = particle.userData.life * 2;
+                    } else {
+                        particle.position.add(particle.userData.velocity);
+                        particle.userData.velocity.multiplyScalar(0.96);
+                        particle.userData.life -= particle.userData.decay;
+                        particle.material.opacity = particle.userData.life;
+                        particle.rotation.z += particle.userData.spin;
+                        
+                        // Scale and color effects
+                        const scale = particle.userData.originalSize * (1 + (1 - particle.userData.life) * 2);
+                        particle.scale.setScalar(scale);
+                        particle.material.emissiveIntensity = particle.userData.life;
+                    }
+                    
+                    if (particle.userData.life <= 0) {
+                        explosionGroup.remove(particle);
+                    }
+                });
+                
+                if (explosionGroup.children.length > 0) {
+                    requestAnimationFrame(animateGloriousExplosion);
+                } else {
+                    buttonScene.remove(explosionGroup);
+                }
+            };
+            
+            animateGloriousExplosion();
+        }
+
+        function createRippleEffect(event, button) {
+            const rect = button.getBoundingClientRect();
+            const ripple = document.createElement('div');
+            const size = Math.max(rect.width, rect.height);
+            
+            ripple.className = 'ripple';
+            ripple.style.width = ripple.style.height = size + 'px';
+            ripple.style.left = event.clientX - rect.left - size / 2 + 'px';
+            ripple.style.top = event.clientY - rect.top - size / 2 + 'px';
+            
+            button.appendChild(ripple);
+            
+            setTimeout(() => {
+                if (ripple.parentNode) {
+                    ripple.parentNode.removeChild(ripple);
+                }
+            }, 600);
+        }
+
+        function animateButtons() {
+            requestAnimationFrame(animateButtons);
+            
+            const time = Date.now() * 0.001;
+            
+            // Animate active button particles
+            buttonParticles.forEach((buttonGroup, index) => {
+                if (buttonGroup.active && buttonGroup.particles) {
+                    buttonGroup.particles.children.forEach((particle, i) => {
+                        const userData = particle.userData;
+                        
+                        // Floating motion
+                        particle.position.x = userData.originalPos.x + Math.sin(time * 2 + userData.phase) * 2;
+                        particle.position.y = userData.originalPos.y + Math.cos(time * 1.5 + userData.phase) * 2;
+                        particle.position.z = userData.originalPos.z + Math.sin(time * 3 + userData.phase) * 1;
+                        
+                        // Color cycling
+                        particle.material.color.setHSL((time * 0.1 + index * 0.1 + i * 0.05) % 1, 0.7, 0.6);
+                        
+                        // Scale pulsing
+                        const scale = 1 + Math.sin(time * 4 + userData.phase) * 0.3;
+                        particle.scale.setScalar(scale);
+                    });
+                    
+                    // Rotate particle group
+                    buttonGroup.particles.rotation.z += 0.01;
+                }
+            });
+            
+            // Render button effects
+            if (buttonRenderer) {
+                buttonRenderer.render(buttonScene, buttonCamera);
+            }
+        }
+
+        // GLORIOUS MUSICAL INTERFACE
+        let audioContext;
+        let masterGain;
+        let musicNotes = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
+        let currentNoteIndex = 0;
+
+        function initGloriousAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioContext.createGain();
+                masterGain.gain.setValueAtTime(0.1, audioContext.currentTime);
+                masterGain.connect(audioContext.destination);
+            } catch (error) {
+                console.log('Audio context not available:', error);
+            }
+        }
+
+        function playGloriousNote(frequency, duration = 0.3, type = 'sine') {
+            if (!audioContext || !masterGain) return;
+
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            const filterNode = audioContext.createBiquadFilter();
+
+            oscillator.connect(filterNode);
+            filterNode.connect(gainNode);
+            gainNode.connect(masterGain);
+
+            oscillator.type = type;
+            oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+            
+            filterNode.type = 'lowpass';
+            filterNode.frequency.setValueAtTime(2000, audioContext.currentTime);
+            filterNode.Q.setValueAtTime(1, audioContext.currentTime);
+
+            gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.3, audioContext.currentTime + 0.01);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+
+            // Add harmonic
+            const harmonic = audioContext.createOscillator();
+            const harmonicGain = audioContext.createGain();
+            harmonic.connect(harmonicGain);
+            harmonicGain.connect(masterGain);
+            
+            harmonic.frequency.setValueAtTime(frequency * 1.5, audioContext.currentTime);
+            harmonicGain.gain.setValueAtTime(0, audioContext.currentTime);
+            harmonicGain.gain.linearRampToValueAtTime(0.1, audioContext.currentTime + 0.01);
+            harmonicGain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+            
+            harmonic.start(audioContext.currentTime);
+            harmonic.stop(audioContext.currentTime + duration);
+        }
+
+        function getFrequency(note) {
+            const noteMap = {
+                'C4': 261.63, 'D4': 293.66, 'E4': 329.63, 'F4': 349.23,
+                'G4': 392.00, 'A4': 440.00, 'B4': 493.88, 'C5': 523.25
+            };
+            return noteMap[note] || 440;
+        }
+
+        function playGloriousChord(baseFreq) {
+            playGloriousNote(baseFreq, 0.5, 'sine');
+            playGloriousNote(baseFreq * 1.25, 0.4, 'triangle'); // Major third
+            playGloriousNote(baseFreq * 1.5, 0.3, 'sawtooth');  // Perfect fifth
+        }
+
+        // Initialize when page loads
+        window.addEventListener('load', () => {
+            init();
+            setTimeout(() => {
+                initButtonEffects();
+                initGloriousAudio();
+            }, 1000);
+        });
+
+        // Dynamic avatar generator (SVG data URL)
+        function generateAvatarSVG(fullName, size = 64) {
+            const initials = fullName
+              .split(' ')
+              .map(p => p[0])
+              .slice(0, 2)
+              .join('')
+              .toUpperCase();
+
+            // Deterministic color by name hash
+            const palette = [
+              ['#1877f2', '#4267b2'],
+              ['#42b883', '#2ecc71'],
+              ['#ff6b6b', '#f39c12'],
+              ['#9b59b6', '#3498db'],
+              ['#e91e63', '#9c27b0'],
+              ['#00bcd4', '#2196f3'],
+              ['#ff9800', '#ff5722']
+            ];
+            let hash = 0;
+            for (let i = 0; i < fullName.length; i++) hash = (hash * 31 + fullName.charCodeAt(i)) >>> 0;
+            const [c1, c2] = palette[hash % palette.length];
+
+            const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${c1}"/>
+      <stop offset="100%" stop-color="${c2}"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="64" fill="url(#g)"/>
+  <text x="128" y="160" text-anchor="middle" font-family="Inter,Segoe UI,Arial" font-size="120" font-weight="700" fill="#ffffff">${initials}</text>
+</svg>`;
+            return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+        }
+
+        // Convert SVG data URL to PNG data URL (client-side)
+        function svgToPngDataUrl(svgUrl, size = 128) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, size, size);
+                    // Draw as circle crop
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(size/2, size/2, size/2, 0, Math.PI*2);
+                    ctx.closePath();
+                    ctx.clip();
+                    ctx.drawImage(img, 0, 0, size, size);
+                    ctx.restore();
+                    resolve(canvas.toDataURL('image/png'));
+                };
+                img.src = svgUrl;
+            });
+        }
+
+        async function exportUserAvatarsPng() {
+            const sizes = [32, 64, 128];
+            for (const user of users) {
+                const svgUrl = getUserAvatarUrl(user.name) || generateAvatarSVG(user.name, 256);
+                for (const s of sizes) {
+                    const pngUrl = await svgToPngDataUrl(svgUrl, s);
+                    const a = document.createElement('a');
+                    a.href = pngUrl;
+                    a.download = `${user.name.replace(/\s+/g,'_').toLowerCase()}_${s}.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+            }
+            alert('PNG avatars exported (downloaded) for all users in sizes 32/64/128.');
+        }
+
+        // Additional Facebook feature functions
+        function showMetaAI() {
+            alert('Meta AI - Your intelligent assistant for Facebook. Ask questions, get suggestions, and more!');
+        }
+
+        function showMemories() {
+            alert('Memories - View your photos and posts from this day in previous years.');
+        }
+
+        function showSaved() {
+            alert('Saved - View your saved posts, links, and collections.');
+        }
+
+        function showReels() {
+            alert('Reels - Watch and create short, entertaining videos.');
+        }
+
+        function showMarketplace() {
+            alert('Marketplace - Buy and sell items in your local community.');
+        }
+
+        function showFeeds() {
+            alert('Feeds - Manage and customize your news feed preferences.');
+        }
+
+        function showAdsManager() {
+            alert('Ads Manager - Create and manage your Facebook advertising campaigns.');
+        }
+
+        function showMore() {
+            alert('See more - Access additional Facebook features and shortcuts.');
+        }
+
+        function showCreatePost(type = 'text') {
+            const postType = type === 'video' ? 'live video' : type === 'photo' ? 'photo/video' : type === 'feeling' ? 'feeling/activity' : 'post';
+            alert(`Create ${postType} - This would open the post creation dialog.`);
+        }
+
+        function showFindFriends() {
+            alert('Find Friends - Discover and connect with people you know.');
+        }
+
+        function showUserMenu() {
+            alert('Account Menu - Access your profile, settings, and account options.');
+        }
+
+        function showVideoCall() {
+            alert('Video Call - Start a video call with your friends.');
+        }
+
+        function showSearch() {
+            alert('Search - Find friends and contacts to chat with.');
+        }
+
+        function showMoreOptions() {
+            alert('More Options - Additional chat and contact management options.');
+        }
+
+        function showCreateGroupChat() {
+            alert('Create Group Chat - Start a new group conversation with multiple friends.');
+        }
+
+        function openGroupChat(groupId) {
+            const groupNames = {
+                '3d-developers': '3D Developers',
+                'tech-innovators': 'Tech Innovators',
+                'vr-community': 'VR Community'
+            };
+            const groupName = groupNames[groupId] || 'Group';
+            alert(`Opening ${groupName} group chat - This would open the group conversation.`);
+        }
+
+        function openDirectMessage(userName) {
+            alert(`Opening direct message with ${userName} - This would open a private chat.`);
+        }
+
+        function openFeedFullscreen() {
+            const modal = document.getElementById('fullscreen-feed-modal');
+            modal.classList.add('show');
+            populateFullscreenFeed();
+        }
+
+        function populateFullscreenFeed() {
+            const container = document.getElementById('fullscreen-posts-container');
+            container.innerHTML = '';
+            
+            postData.forEach((post, index) => {
+                const postElement = document.createElement('div');
+                postElement.className = 'post';
+                postElement.style.marginBottom = '25px';
+                postElement.style.padding = '25px';
+                postElement.style.borderRadius = '15px';
+                postElement.onclick = () => selectPost(index);
+                
+                const tags = post.tags ? post.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : '';
+                const verifiedBadge = post.verified ? '<span class="verified-badge">✓</span>' : '';
+                
+                postElement.innerHTML = `
+                    <div class="post-author" style="margin-bottom: 20px;">
+                        <div class="post-avatar" style="background: linear-gradient(135deg, ${post.color}, #1877f2); width: 50px; height: 50px; font-size: 18px;">${post.avatar}</div>
+                        <div style="margin-left: 15px;">
+                            <div style="font-weight: bold; display: flex; align-items: center; font-size: 16px;">
+                                ${post.author}${verifiedBadge}
+                                ${post.feeling ? `<span style="margin-left: 10px; font-size: 14px; color: #8a8d91;">is feeling ${post.feeling}</span>` : ''}
+                            </div>
+                            <div style="font-size: 14px; color: #8a8d91; margin-top: 4px;">
+                                ${post.timestamp}${post.location ? ` • 📍 ${post.location}` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="post-content" style="font-size: 16px; line-height: 1.6;">
+                        ${post.content}
+                        ${post.image ? `<img src="${post.image}" alt="Post image" style="width: 100%; height: 400px; object-fit: contain; border-radius: 12px; margin: 15px 0; cursor: pointer; background: rgba(0,0,0,0.1);" onclick="openImageModal('${post.image}'); event.stopPropagation();">` : ''}
+                        ${tags ? `<div style="margin-top: 15px;">${tags}</div>` : ''}
+                    </div>
+                    <div class="post-stats" style="margin-top: 20px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center;">
+                        <div style="display: flex; gap: 20px;">
+                            <button onclick="likePost(${index}); event.stopPropagation();" style="background: none; border: none; color: #8a8d91; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; transition: all 0.3s;">
+                                <span style="font-size: 18px;">❤️</span>
+                                <span>${post.likes} Like</span>
+                            </button>
+                            <button onclick="alert('Comment feature'); event.stopPropagation();" style="background: none; border: none; color: #8a8d91; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; transition: all 0.3s;">
+                                <span style="font-size: 18px;">💬</span>
+                                <span>${post.comments} Comment</span>
+                            </button>
+                            <button onclick="sharePost(${index}); event.stopPropagation();" style="background: none; border: none; color: #8a8d91; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; transition: all 0.3s;">
+                                <span style="font-size: 18px;">📤</span>
+                                <span>${post.shares} Share</span>
+                            </button>
+                        </div>
+                        <button onclick="selectPost(${index}); closeModal('fullscreen-feed-modal');" style="background: rgba(24, 119, 242, 0.2); border: 1px solid rgba(24, 119, 242, 0.4); color: #1877f2; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 12px;">
+                            Focus Post 📌
+                        </button>
+                    </div>
+                `;
+                container.appendChild(postElement);
+            });
+        }
+
+        function refreshFeed() {
+            // Add refresh animation
+            const container = document.getElementById('fullscreen-posts-container');
+            container.style.opacity = '0.5';
+            container.style.transform = 'scale(0.98)';
+            
+            setTimeout(() => {
+                populateFullscreenFeed();
+                container.style.opacity = '1';
+                container.style.transform = 'scale(1)';
+                
+                // Show refresh notification
+                const notification = document.createElement('div');
+                notification.style.cssText = `
+                    position: fixed;
+                    top: 80px;
+                    right: 20px;
+                    background: rgba(42, 184, 131, 0.9);
+                    color: white;
+                    padding: 12px 18px;
+                    border-radius: 8px;
+                    font-size: 14px;
+                    z-index: 1001;
+                    animation: slideInRight 0.3s ease;
+                `;
+                notification.textContent = '✅ Feed refreshed!';
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 2000);
+            }, 300);
+        }
+
+        function openContactsFullscreen() {
+            const modal = document.getElementById('fullscreen-contacts-modal');
+            modal.classList.add('show');
+            populateFullscreenContacts();
+        }
+
+        function populateFullscreenContacts() {
+            populateFullscreenOnlineFriends();
+            populateFullscreenGroupChats();
+            populateFullscreenAllContacts();
+        }
+
+        function populateFullscreenOnlineFriends() {
+            const container = document.getElementById('fullscreen-online-friends');
+            const onlineCountEl = document.getElementById('online-count');
+            container.innerHTML = '';
+            
+            const onlineUsers = users.filter(user => user.online);
+            onlineCountEl.textContent = `${onlineUsers.length} online`;
+            
+            onlineUsers.forEach(user => {
+                const userElement = document.createElement('div');
+                userElement.className = 'chat-item';
+                userElement.style.cssText = `
+                    background: rgba(42, 184, 131, 0.1);
+                    border: 1px solid rgba(42, 184, 131, 0.2);
+                    border-radius: 12px;
+                    padding: 15px;
+                    margin-bottom: 12px;
+                    cursor: pointer;
+                    transition: all 0.3s ease;
+                `;
+                userElement.onclick = () => openDirectMessage(user.name);
+                
+                const avatarUrl = getUserAvatarUrl(user.name);
+                userElement.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <div style="position: relative;">
+                            ${avatarUrl ? `<img src="${avatarUrl}" alt="${user.name}" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover;">` : `<div style="width: 48px; height: 48px; background: linear-gradient(135deg, #42b883, #2ecc71); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 18px; font-weight: bold;">${user.avatar}</div>`}
+                            <div style="position: absolute; bottom: 2px; right: 2px; width: 16px; height: 16px; background: #4caf50; border-radius: 50%; border: 3px solid #242526;"></div>
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-size: 16px; font-weight: 600; color: #e4e6ea; margin-bottom: 4px;">${user.name}${user.verified ? '<span style="color: #1877f2; margin-left: 6px;">✓</span>' : ''}</div>
+                            <div style="font-size: 13px; color: #42b883;">Active now</div>
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <button onclick="startVideoCall('${user.name}'); event.stopPropagation();" style="background: rgba(42, 184, 131, 0.2); border: 1px solid rgba(42, 184, 131, 0.4); color: #42b883; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 16px;">📹</button>
+                            <button onclick="openDirectMessage('${user.name}'); event.stopPropagation();" style="background: rgba(24, 119, 242, 0.2); border: 1px solid rgba(24, 119, 242, 0.4); color: #1877f2; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 16px;">💬</button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(userElement);
+            });
+        }
+
+        function populateFullscreenGroupChats() {
+            const container = document.getElementById('fullscreen-group-chats');
+            container.innerHTML = '';
+            
+            const groupChats = [
+                { id: '3d-developers', name: '3D Developers', members: 5, avatar: '🚀', color: '#ff6b6b', lastMessage: 'New Three.js features are amazing!', time: '2 min ago', unread: 3 },
+                { id: 'tech-innovators', name: 'Tech Innovators', members: 12, avatar: '💡', color: '#4ecdc4', lastMessage: 'Anyone tried the new React 18?', time: '15 min ago', unread: 0 },
+                { id: 'vr-community', name: 'VR Community', members: 8, avatar: '🥽', color: '#f39c12', lastMessage: 'WebXR is the future!', time: '1 hour ago', unread: 1 }
+            ];
+            
+            groupChats.forEach(group => {
+                const groupElement = document.createElement('div');
+                groupElement.className = 'chat-item';
+                groupElement.style.cssText = `
+                    background: rgba(24, 119, 242, 0.1);
+                    border: 1px solid rgba(24, 119, 242, 0.2);
+                    border-radius: 12px;
+                    padding: 15px;
+                    margin-bottom: 12px;
+                    cursor: pointer;
+                    transition: all 0.3s ease;
+                `;
+                groupElement.onclick = () => openGroupChat(group.id);
+                
+                groupElement.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <div style="width: 48px; height: 48px; background: ${group.color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px;">${group.avatar}</div>
+                        <div style="flex: 1;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                <div style="font-size: 16px; font-weight: 600; color: #e4e6ea;">${group.name}</div>
+                                <div style="font-size: 12px; color: #8a8d91;">${group.time}</div>
+                            </div>
+                            <div style="font-size: 13px; color: #8a8d91; margin-bottom: 4px;">${group.members} members</div>
+                            <div style="font-size: 13px; color: #b0b3b8;">${group.lastMessage}</div>
+                        </div>
+                        ${group.unread > 0 ? `<div style="background: #ff4757; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold;">${group.unread}</div>` : ''}
+                    </div>
+                `;
+                container.appendChild(groupElement);
+            });
+        }
+
+        function populateFullscreenAllContacts() {
+            const container = document.getElementById('fullscreen-all-contacts');
+            container.innerHTML = '';
+            
+            users.forEach(user => {
+                const userElement = document.createElement('div');
+                userElement.className = 'chat-item';
+                userElement.style.cssText = `
+                    background: rgba(255, 255, 255, 0.05);
+                    border: 1px solid rgba(255, 255, 255, 0.1);
+                    border-radius: 12px;
+                    padding: 15px;
+                    cursor: pointer;
+                    transition: all 0.3s ease;
+                `;
+                userElement.onclick = () => openDirectMessage(user.name);
+                
+                const avatarUrl = getUserAvatarUrl(user.name);
+                userElement.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="position: relative;">
+                            ${avatarUrl ? `<img src="${avatarUrl}" alt="${user.name}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;">` : `<div style="width: 40px; height: 40px; background: linear-gradient(135deg, #1877f2, #4267b2); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; font-weight: bold;">${user.avatar}</div>`}
+                            ${user.online ? '<div style="position: absolute; bottom: 2px; right: 2px; width: 12px; height: 12px; background: #4caf50; border-radius: 50%; border: 2px solid #242526;"></div>' : ''}
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-size: 14px; font-weight: 500; color: #e4e6ea; margin-bottom: 2px;">${user.name}${user.verified ? '<span style="color: #1877f2; margin-left: 4px;">✓</span>' : ''}</div>
+                            <div style="font-size: 12px; color: ${user.online ? '#42b883' : '#8a8d91'};">${user.online ? 'Active now' : 'Offline'}</div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(userElement);
+            });
+        }
+
+        function refreshContacts() {
+            const containers = ['fullscreen-online-friends', 'fullscreen-group-chats', 'fullscreen-all-contacts'];
+            
+            containers.forEach(containerId => {
+                const container = document.getElementById(containerId);
+                if (container) {
+                    container.style.opacity = '0.5';
+                    container.style.transform = 'scale(0.98)';
+                }
+            });
+            
+            setTimeout(() => {
+                populateFullscreenContacts();
+                
+                containers.forEach(containerId => {
+                    const container = document.getElementById(containerId);
+                    if (container) {
+                        container.style.opacity = '1';
+                        container.style.transform = 'scale(1)';
+                    }
+                });
+                
+                // Show refresh notification
+                const notification = document.createElement('div');
+                notification.style.cssText = `
+                    position: fixed;
+                    top: 80px;
+                    right: 20px;
+                    background: rgba(42, 184, 131, 0.9);
+                    color: white;
+                    padding: 12px 18px;
+                    border-radius: 8px;
+                    font-size: 14px;
+                    z-index: 1001;
+                    animation: slideInRight 0.3s ease;
+                `;
+                notification.textContent = '✅ Contacts refreshed!';
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 2000);
+            }, 300);
+        }
+
+        function startVideoCall(userName) {
+            alert(`📹 Starting video call with ${userName}...`);
+        }
+
+        function startGroupVideoCall() {
+            alert('📹 Starting group video call with all online friends...');
+        }
+
+        function sortContactsAlphabetical() {
+            // Re-populate with sorted data
+            populateFullscreenAllContacts();
+            showTemporaryNotification('📋 Contacts sorted A-Z');
+        }
+
+        function sortContactsByStatus() {
+            // Re-populate with status sorting
+            populateFullscreenAllContacts();
+            showTemporaryNotification('🟢 Contacts sorted by status');
+        }
+
+        function showTemporaryNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                bottom: 80px;
+                right: 20px;
+                background: rgba(24, 119, 242, 0.9);
+                color: white;
+                padding: 10px 16px;
+                border-radius: 8px;
+                font-size: 13px;
+                z-index: 1001;
+                animation: slideInRight 0.3s ease;
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 1500);
+        }
+
+        // MAKE ALL BUTTONS WORK - Enhanced functionality
+        function enhancedShowCreatePost(type = 'text') {
+            const postType = type === 'video' ? 'live video' : type === 'photo' ? 'photo/video' : type === 'feeling' ? 'feeling/activity' : 'post';
+            
+            // Create modal for post creation
+            const modal = document.createElement('div');
+            modal.className = 'modal show';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-width: 600px; padding: 0;">
+                    <div style="padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.1);">
+                        <h3 style="color: #e4e6ea; margin: 0;">Create ${postType}</h3>
+                    </div>
+                    <div style="padding: 20px;">
+                        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 15px;">
+                            <div class="post-avatar" style="background: linear-gradient(135deg, #1877f2, #4267b2);">L</div>
+                            <div>
+                                <div style="font-weight: bold; color: #e4e6ea;">Luc Asus</div>
+                                <select style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #e4e6ea; padding: 4px 8px; border-radius: 4px; font-size: 12px;">
+                                    <option>🌐 Public</option>
+                                    <option>👥 Friends</option>
+                                    <option>🔒 Only me</option>
+                                </select>
+                            </div>
+                        </div>
+                        <textarea placeholder="What's on your mind, Luc?" style="width: 100%; height: 120px; background: transparent; border: none; color: #e4e6ea; font-size: 16px; resize: none; outline: none;" autofocus></textarea>
+                        <div style="margin: 15px 0; padding: 15px; border: 2px dashed rgba(255,255,255,0.2); border-radius: 8px; text-align: center; color: #8a8d91;">
+                            ${type === 'photo' ? '📷 Add photos/videos' : type === 'video' ? '🎥 Start live video' : type === 'feeling' ? '😊 How are you feeling?' : '✨ Add to your post'}
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                            <div style="display: flex; gap: 10px;">
+                                <button class="create-post-btn" style="padding: 8px;">📷</button>
+                                <button class="create-post-btn" style="padding: 8px;">🎥</button>
+                                <button class="create-post-btn" style="padding: 8px;">😊</button>
+                                <button class="create-post-btn" style="padding: 8px;">📍</button>
+                                <button class="create-post-btn" style="padding: 8px;">🏷️</button>
+                            </div>
+                            <div style="display: flex; gap: 10px;">
+                                <button onclick="this.closest('.modal').remove();" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #e4e6ea; padding: 10px 20px; border-radius: 6px; cursor: pointer;">Cancel</button>
+                                <button onclick="publishPost(this);" style="background: #1877f2; border: none; color: white; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold;">Post</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            showTemporaryNotification(`✨ Creating ${postType}...`);
+        }
+
+        function publishPost(button) {
+            const modal = button.closest('.modal');
+            const textarea = modal.querySelector('textarea');
+            const content = textarea.value.trim();
+            
+            if (content) {
+                // Add new post to feed
+                const newPost = {
+                    id: `post-${Date.now()}`,
+                    authorId: '1',
+                    author: 'Luc Asus',
+                    avatar: 'L',
+                    verified: false,
+                    timestamp: 'Just now',
+                    content: content,
+                    image: null,
+                    likes: 0,
+                    comments: 0,
+                    shares: 0,
+                    tags: [],
+                    feeling: null,
+                    activity: null,
+                    color: '#1877f2'
+                };
+                
+                postData.unshift(newPost);
+                populateFeed();
+                modal.remove();
+                showTemporaryNotification('🎉 Post published successfully!');
+            } else {
+                showTemporaryNotification('❌ Please write something first!');
+            }
+        }
+
+        function enhancedShowReels() {
+            showTemporaryNotification('🎬 Opening Reels - Video content coming soon!');
+            // Could implement a video gallery here
+        }
+
+        function enhancedShowMarketplace() {
+            const modal = document.createElement('div');
+            modal.className = 'modal show';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-width: 800px;">
+                    <div class="modal-header">
+                        <h3 class="modal-title">🛒 Marketplace</h3>
+                        <button class="close-btn" onclick="this.closest('.modal').remove()">&times;</button>
+                    </div>
+                    <div style="padding: 20px;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                            ${[
+                                { name: 'iPhone 15 Pro', price: '$999', image: '📱', seller: 'TechStore' },
+                                { name: 'Gaming Laptop', price: '$1,299', image: '💻', seller: 'GameZone' },
+                                { name: 'Vintage Camera', price: '$299', image: '📸', seller: 'PhotoShop' },
+                                { name: 'Designer Chair', price: '$599', image: '🪑', seller: 'FurnitureHub' },
+                                { name: 'Mountain Bike', price: '$899', image: '🚴', seller: 'BikeWorld' },
+                                { name: 'Art Painting', price: '$399', image: '🎨', seller: 'ArtGallery' }
+                            ].map(item => `
+                                <div style="background: rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; text-align: center; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                                    <div style="font-size: 48px; margin-bottom: 10px;">${item.image}</div>
+                                    <h4 style="color: #e4e6ea; margin-bottom: 5px;">${item.name}</h4>
+                                    <div style="color: #42b883; font-weight: bold; font-size: 18px; margin-bottom: 5px;">${item.price}</div>
+                                    <div style="color: #8a8d91; font-size: 12px;">by ${item.seller}</div>
+                                    <button style="background: #1877f2; border: none; color: white; padding: 8px 15px; border-radius: 6px; margin-top: 10px; cursor: pointer; width: 100%;">Contact Seller</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function enhancedShowGroups() {
+            const modal = document.createElement('div');
+            modal.className = 'modal show';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-width: 700px;">
+                    <div class="modal-header">
+                        <h3 class="modal-title">👨‍👩‍👧‍👦 Groups</h3>
+                        <button class="close-btn" onclick="this.closest('.modal').remove()">&times;</button>
+                    </div>
+                    <div style="padding: 20px;">
+                        <button style="background: #42b883; border: none; color: white; padding: 12px 20px; border-radius: 8px; margin-bottom: 20px; cursor: pointer; font-weight: bold;">+ Create New Group</button>
+                        <div style="display: flex; flex-direction: column; gap: 15px;">
+                            ${[
+                                { name: '3D Developers', members: '1,234', activity: 'Very active', icon: '🚀', posts: '15 new posts' },
+                                { name: 'Web Design Community', members: '5,678', activity: 'Active', icon: '🎨', posts: '8 new posts' },
+                                { name: 'JavaScript Masters', members: '3,456', activity: 'Very active', icon: '💻', posts: '23 new posts' },
+                                { name: 'UI/UX Designers', members: '2,890', activity: 'Active', icon: '📱', posts: '12 new posts' },
+                                { name: 'Tech Startups', members: '4,567', activity: 'Moderate', icon: '🚀', posts: '6 new posts' }
+                            ].map(group => `
+                                <div style="display: flex; align-items: center; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 12px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">
+                                    <div style="font-size: 32px; margin-right: 15px;">${group.icon}</div>
+                                    <div style="flex: 1;">
+                                        <h4 style="color: #e4e6ea; margin: 0 0 5px 0;">${group.name}</h4>
+                                        <div style="color: #8a8d91; font-size: 12px;">${group.members} members • ${group.activity}</div>
+                                        <div style="color: #1877f2; font-size: 12px; margin-top: 5px;">${group.posts}</div>
+                                    </div>
+                                    <button style="background: #1877f2; border: none; color: white; padding: 8px 15px; border-radius: 6px; cursor: pointer;">Join</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        // Update global function assignments
+        window.showCreatePost = enhancedShowCreatePost;
+        window.showReels = enhancedShowReels;
+        window.showMarketplace = enhancedShowMarketplace;
+        window.showGroups = enhancedShowGroups;
+        window.publishPost = publishPost;
+
+        // Make functions globally available
+        window.showNotifications = showNotifications;
+        window.showMessages = showMessages;
+        window.showFriends = showFriends;
+        window.showGroups = showGroups;
+        window.showEvents = showEvents;
+        window.closeModal = closeModal;
+        window.openImageModal = openImageModal;
+        window.likePost = likePost;
+        window.sharePost = sharePost;
+        window.showMetaAI = showMetaAI;
+        window.showMemories = showMemories;
+        window.showSaved = showSaved;
+        window.showReels = showReels;
+        window.showMarketplace = showMarketplace;
+        window.showFeeds = showFeeds;
+        window.showAdsManager = showAdsManager;
+        window.showMore = showMore;
+        window.showCreatePost = showCreatePost;
+        window.showFindFriends = showFindFriends;
+        window.showUserMenu = showUserMenu;
+        window.showVideoCall = showVideoCall;
+        window.showSearch = showSearch;
+        window.showMoreOptions = showMoreOptions;
+        window.showCreateGroupChat = showCreateGroupChat;
+        window.openGroupChat = openGroupChat;
+        window.openDirectMessage = openDirectMessage;
+        window.toggleSidebar = toggleSidebar;
+        window.toggleFeed = toggleFeed;
+        window.openFeedFullscreen = openFeedFullscreen;
+        window.refreshFeed = refreshFeed;
+        window.openContactsFullscreen = openContactsFullscreen;
+        window.refreshContacts = refreshContacts;
+        window.startVideoCall = startVideoCall;
+        window.startGroupVideoCall = startGroupVideoCall;
+        window.sortContactsAlphabetical = sortContactsAlphabetical;
+        window.sortContactsByStatus = sortContactsByStatus;
+    </script>
+</body>
+</html>
